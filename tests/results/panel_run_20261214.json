@@ -1,0 +1,38 @@
+{
+ "date": "2026-12-14 19:45",
+ "state": "ok",
+ "seconds": "27",
+ "machine": "CPU",
+ "layers": [
+  "buffer"
+ ],
+ "input": "sitescan_20261214_005434.gpkg",
+ "features_in": 29,
+ "features_out": 29,
+ "log": [
+  "Packed 'buildings': 29 features, EPSG:5253",
+  "Job packed: 0.01 MB",
+  "Colab compute units left: 599.95",
+  "Asking Colab for a CPU machine...",
+  "Colab machine ready: CPU",
+  "Colab: No extra packages needed.",
+  "Colab: Read 29 features from 'buildings' (EPSG:5253)",
+  "Colab: Wrote 29 buffer feature(s), total area 313,692 square units",
+  "Colab: Script finished in 1.5 s.",
+  "Colab: script.py:27: DeprecationWarning: The `resolution` argument to `buffer` is deprecated, `quad_segs` should be used instead to align with shapely.",
+  "Colab:   gdf[\"geometry\"] = gdf.geometry.buffer(float(PARAMS[\"distance\"]), resolution=int(PARAMS[\"segments\"]))",
+  "Colab machine stopped (no compute units are used any more).",
+  "1 file(s) came back: <user profile>/python\\profiles\\default/qcolab\\runs\\20261214_194455_Draw_buffers_around_features\\output",
+  "  buffer.gpkg",
+  "Added layer: buffer",
+  "Finished on Colab (CPU) in 27 s; 1 layer(s) added."
+ ],
+ "test_seconds": "30",
+ "test_machine": "CPU",
+ "test_report": [
+  [
+   "machine_report.txt",
+   "Python 3.13.18 on Linux-6.6.159+-x86_64-with-glibc2.39\nCPU cores: 2\nMemory: 12.7 GB\nGPU: none (CPU machine)\nCPU: 3000 x 3000 matrix product in 1.11 s\n"
+  ]
+ ]
+}

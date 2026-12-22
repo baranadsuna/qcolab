@@ -1,0 +1,24 @@
+[
+ {
+  "script": "01_check_machine.py",
+  "ok": false,
+  "machine": "",
+  "total_s": 0.2,
+  "steps_s": {
+   "account": 0.2
+  },
+  "files": [],
+  "error": "Not signed in to the Colab CLI. Press 'Sign in with Google' first."
+ },
+ {
+  "script": "02_buffer_geopandas.py",
+  "ok": false,
+  "machine": "",
+  "total_s": 0.2,
+  "steps_s": {
+   "account": 0.2
+  },
+  "files": [],
+  "error": "Not signed in to the Colab CLI. Press 'Sign in with Google' first."
+ }
+]

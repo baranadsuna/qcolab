@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How QColab works</title>
+<link rel="icon" href="../../icons/icon.png">
+<style>
+/* Same palette as the panel and SiteScan 3D. No external files: the page works offline from the plugin folder. */
+:root { --char:#0F0F0F; --card:#1A1A19; --line:#302E2A; --sand:#EADFCB; --ink:#F2EDE3; --muted:#A79D8B; --orange:#FF8A1E; --green:#6CC077; --amber:#FFD24D; --red:#E0775F; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } * { transition:none !important; } }
+body { margin:0; background:var(--char); color:var(--ink); font:16px/1.65 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+html[data-lang="en"] .tr, html[data-lang="tr"] .en { display:none !important; }
+a { color:#FFB454; }
+code { font:.9em Consolas,monospace; color:var(--sand); background:#23211E; padding:.1em .35em; border-radius:4px; }
+.wrap { max-width:1100px; margin:0 auto; padding:0 24px; }
+.bar { position:sticky; top:0; z-index:20; background:rgba(15,15,15,.94); border-bottom:1px solid var(--line); }
+.bar .wrap { display:flex; align-items:center; gap:14px; height:56px; }
+.bar img { width:74px; height:34px; }
+.bar b { letter-spacing:2px; font-size:.86rem; }
+.bar .sp { flex:1; }
+.chip { font:600 .74rem Consolas,monospace; border:1px solid var(--line); background:var(--card); color:var(--sand); padding:.32rem .7rem; border-radius:6px; }
+.lang { display:flex; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
+.lang button { background:none; border:0; color:var(--muted); font:600 .75rem Consolas,monospace; padding:.35rem .7rem; cursor:pointer; }
+.lang button[aria-pressed="true"] { background:var(--orange); color:#1A0F02; }
+.lang button:focus-visible { outline:2px solid var(--sand); outline-offset:-2px; }
+.hero { padding:64px 0 40px; border-bottom:1px solid var(--line); }
+.kicker { font:700 .74rem Consolas,monospace; letter-spacing:2px; color:var(--sand); text-transform:uppercase; }
+h1 { font-family:"Segoe UI Variable Display","Segoe UI",sans-serif; font-size:clamp(2rem,4.2vw,3.1rem); line-height:1.1; margin:.5rem 0 1rem; max-width:20ch; }
+.lede { color:#D9D2C4; font-size:1.12rem; max-width:64ch; }
+.flow { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:30px; }
+.flow a { text-decoration:none; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; font-size:.9rem; line-height:1.3; transition:border-color .2s; }
+.flow a:hover, .flow a:focus-visible { border-color:var(--orange); }
+.flow a span { display:block; font:700 .72rem Consolas,monospace; color:var(--orange); margin-bottom:4px; }
+@media (max-width:760px) { .flow { grid-template-columns:repeat(2,1fr); } }
+.truck { margin-top:34px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+.truck svg { width:100%; height:auto; display:block; }
+section.step { padding:56px 0; border-bottom:1px solid var(--line); }
+.step-head { display:flex; align-items:baseline; gap:14px; margin-bottom:6px; }
+.step-no { font:700 .82rem Consolas,monospace; color:#1A0F02; background:var(--orange); padding:.2rem .5rem; border-radius:6px; }
+h2 { font-family:"Segoe UI Variable Display","Segoe UI",sans-serif; font-size:clamp(1.4rem,2.4vw,1.9rem); margin:0; line-height:1.2; }
+h3 { font-size:1.05rem; margin:1.4rem 0 .4rem; color:var(--sand); }
+.cols { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:40px; align-items:start; margin-top:20px; }
+@media (max-width:860px) { .cols { grid-template-columns:1fr; } }
+.prose p { margin:.2rem 0 1rem; color:#E4DDCF; }
+.prose strong { color:var(--sand); }
+ol.do { padding-left:1.3rem; margin:.4rem 0 1rem; } ol.do li { margin:.45rem 0; color:#E4DDCF; }
+ul.clean { padding-left:1.1rem; margin:.3rem 0 1rem; } ul.clean li { margin:.35rem 0; color:#E4DDCF; }
+figure { margin:0; }
+figure img { width:100%; display:block; border-radius:10px; border:1px solid var(--line); }
+figure.panel img { max-width:420px; margin:0 auto; }
+figcaption { color:var(--muted); font-size:.84rem; margin-top:8px; }
+.note { background:var(--card); border:1px solid var(--line); border-left:3px solid var(--orange); border-radius:8px; padding:12px 16px; margin:14px 0; color:#E4DDCF; }
+.note.warn { border-left-color:var(--amber); }
+.stat { display:flex; gap:14px; flex-wrap:wrap; margin:18px 0 6px; }
+.stat div { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 16px; min-width:140px; }
+.stat b { display:block; font:700 1.5rem "Segoe UI Variable Display","Segoe UI",sans-serif; }
+.stat small { color:var(--muted); font-size:.8rem; }
+table { width:100%; border-collapse:collapse; background:var(--card); border-radius:10px; overflow:hidden; font-size:.92rem; }
+th, td { padding:.65rem .8rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+th { color:var(--sand); font-weight:600; background:#23211E; }
+details { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:0 16px; margin:10px 0; }
+details[open] { padding-bottom:12px; }
+summary { cursor:pointer; padding:14px 0; font-weight:600; list-style:none; }
+summary::-webkit-details-marker { display:none; }
+summary::before { content:"▸ "; color:var(--orange); }
+details[open] summary::before { content:"▾ "; }
+summary:focus-visible { outline:2px solid var(--sand); outline-offset:2px; border-radius:4px; }
+details p, details li { color:#E4DDCF; }
+pre { background:#0A0A0A; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; font:.86rem/1.5 Consolas,monospace; color:#E6DFD2; }
+footer { padding:36px 0 50px; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <img src="../../icons/logo.png" alt=""><b>QCOLAB</b>
+  <span class="chip en">How it works</span><span class="chip tr">Nasıl çalışır</span>
+  <span class="sp"></span>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-set="en" aria-pressed="true">EN</button>
+    <button type="button" data-set="tr" aria-pressed="false">TR</button>
+  </div>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker en">Guide · QColab v0.7.2</div><div class="kicker tr">Rehber · QColab v0.7.2</div>
+  <h1 class="en">Heavy work on Google's computer, the result on your map</h1>
+  <h1 class="tr">Ağır iş Google'ın bilgisayarında, sonuç senin haritanda</h1>
+  <p class="lede en">Your laptop is a bicycle. Google Colab is a truck: a strong computer Google lends you through your own
+  Google account. QColab is the courier: it packs your layers and the job, drives them to Colab, waits until Colab is done
+  and brings the result back to QGIS as a new layer. You only press buttons in QGIS.</p>
+  <p class="lede tr">Laptopun bir bisiklet. Google Colab bir kamyon: Google'ın sana kendi Google hesabın üzerinden ödünç verdiği
+  güçlü bir bilgisayar. QColab kurye: katmanlarını ve işi paketler, Colab'a götürür, Colab bitirene kadar bekler ve sonucu
+  QGIS'e yeni bir katman olarak geri getirir. Sen sadece QGIS'te düğmelere basarsın.</p>
+
+  <div class="truck" aria-hidden="true">
+    <svg viewBox="0 0 900 190" role="img">
+      <rect x="10" y="40" width="230" height="110" rx="12" fill="#0F0F0F" stroke="#302E2A"/>
+      <text x="125" y="80" fill="#F2EDE3" font-size="18" font-weight="700" text-anchor="middle">QGIS</text>
+      <text x="125" y="106" fill="#A79D8B" font-size="13" text-anchor="middle" class="en">your laptop · bicycle</text>
+      <text x="125" y="106" fill="#A79D8B" font-size="13" text-anchor="middle" class="tr">senin laptopun · bisiklet</text>
+      <text x="125" y="128" fill="#A79D8B" font-size="13" text-anchor="middle" class="en">layers + job</text>
+      <text x="125" y="128" fill="#A79D8B" font-size="13" text-anchor="middle" class="tr">katmanlar + iş</text>
+      <rect x="335" y="40" width="230" height="110" rx="12" fill="#2A1A08" stroke="#FF8A1E"/>
+      <text x="450" y="80" fill="#FFFFFF" font-size="18" font-weight="700" text-anchor="middle">QColab</text>
+      <text x="450" y="106" fill="#FFDDB0" font-size="13" text-anchor="middle" class="en">courier · packs and carries</text>
+      <text x="450" y="106" fill="#FFDDB0" font-size="13" text-anchor="middle" class="tr">kurye · paketler, taşır</text>
+      <rect x="660" y="40" width="230" height="110" rx="12" fill="#0F0F0F" stroke="#6CC077"/>
+      <text x="775" y="80" fill="#F2EDE3" font-size="18" font-weight="700" text-anchor="middle">Google Colab</text>
+      <text x="775" y="106" fill="#A79D8B" font-size="13" text-anchor="middle" class="en">strong computer · truck</text>
+      <text x="775" y="106" fill="#A79D8B" font-size="13" text-anchor="middle" class="tr">güçlü bilgisayar · kamyon</text>
+      <text x="775" y="128" fill="#A79D8B" font-size="13" text-anchor="middle" class="en">in your Google account</text>
+      <text x="775" y="128" fill="#A79D8B" font-size="13" text-anchor="middle" class="tr">senin Google hesabında</text>
+      <path d="M245 75 H328" stroke="#F2EDE3" stroke-width="2" fill="none" marker-end="url(#a)"/>
+      <path d="M570 75 H653" stroke="#F2EDE3" stroke-width="2" fill="none" marker-end="url(#a)"/>
+      <path d="M655 118 H572" stroke="#FF8A1E" stroke-width="2" fill="none" marker-end="url(#b)"/>
+      <path d="M330 118 H247" stroke="#FF8A1E" stroke-width="2" fill="none" marker-end="url(#b)"/>
+      <text x="450" y="178" fill="#FFB454" font-size="13" text-anchor="middle" class="en">the result comes back as a new layer on your map</text>
+      <text x="450" y="178" fill="#FFB454" font-size="13" text-anchor="middle" class="tr">sonuç haritana yeni bir katman olarak geri gelir</text>
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z" fill="#F2EDE3"/></marker>
+        <marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L9 5L1 9z" fill="#FF8A1E"/></marker>
+      </defs>
+    </svg>
+  </div>
+
+  <nav class="flow" aria-label="Steps">
+    <a href="#s1"><span>1</span><b class="en">Connect Google</b><b class="tr">Google'a bağlan</b></a>
+    <a href="#s2"><span>2</span><b class="en">Pick a job</b><b class="tr">İş seç</b></a>
+    <a href="#s3"><span>3</span><b class="en">Tick a layer</b><b class="tr">Katman işaretle</b></a>
+    <a href="#s4"><span>4</span><b class="en">Run</b><b class="tr">Çalıştır</b></a>
+    <a href="#s5"><span>5</span><b class="en">Read the result</b><b class="tr">Sonucu oku</b></a>
+  </nav>
+</div></header>
+
+<section class="step" id="why"><div class="wrap">
+  <div class="step-head"><span class="step-no">?</span><h2 class="en">What is it good for?</h2><h2 class="tr">Ne işe yarar?</h2></div>
+  <div class="prose">
+    <p class="en">For work that is too heavy or too slow for your own computer. A few examples from planning:</p>
+    <p class="tr">Kendi bilgisayarın için fazla ağır ya da fazla yavaş işler için. Planlamadan birkaç örnek:</p>
+    <ul class="clean en">
+      <li><strong>Land cover from a satellite image</strong>: split a Sentinel-2 image of a city into classes such as built-up, green, water.</li>
+      <li><strong>Vegetation (NDVI)</strong> for a whole district.</li>
+      <li><strong>Large vector work</strong>: zones around thousands of buildings, stops or schools.</li>
+      <li><strong>AI models</strong> that need a GPU (a graphics card) your laptop does not have.</li>
+      <li><strong>Your own Python</strong>: any script you write, with the packages it needs.</li>
+    </ul>
+    <ul class="clean tr">
+      <li><strong>Uydu görüntüsünden arazi örtüsü</strong>: bir şehrin Sentinel-2 görüntüsünü yapılaşmış, yeşil, su gibi sınıflara ayırmak.</li>
+      <li><strong>Bitki örtüsü (NDVI)</strong>: bütün bir ilçe için.</li>
+      <li><strong>Büyük vektör işleri</strong>: binlerce bina, durak ya da okul çevresinde bölgeler.</li>
+      <li><strong>Yapay zekâ modelleri</strong>: laptopunda olmayan bir GPU (ekran kartı) isteyen işler.</li>
+      <li><strong>Kendi Python kodun</strong>: yazdığın herhangi bir script, istediği paketlerle.</li>
+    </ul>
+    <div class="note warn en">Small jobs on a small layer are often faster on your own computer: opening a Colab machine and
+    sending the data takes about 20 seconds before the work even starts.</div>
+    <div class="note warn tr">Küçük bir katmanla yapılan küçük işler çoğu zaman kendi bilgisayarında daha hızlıdır: Colab
+    makinesini açmak ve veriyi göndermek, iş başlamadan önce yaklaşık 20 saniye sürer.</div>
+  </div>
+</div></section>
+
+<section class="step" id="s1"><div class="wrap">
+  <div class="step-head"><span class="step-no">1</span><h2 class="en">Connect Google (once)</h2><h2 class="tr">Google'a bağlan (bir kez)</h2></div>
+  <div class="cols">
+    <div class="prose">
+      <h3 class="en">a) Install Colab CLI</h3><h3 class="tr">a) Colab CLI'yi kur</h3>
+      <p class="en">The first time, the box shows the button <strong>Install Colab CLI</strong>. The Colab CLI is Google's own
+      official program for talking to Colab. QColab puts a private copy of it into your QGIS profile folder
+      (<code>…\profiles\default\colab-cli</code>). It takes about one minute and nothing else on your computer changes.</p>
+      <p class="tr">İlk seferde kutuda <strong>Colab CLI'yi kur</strong> düğmesi çıkar. Colab CLI, Google'ın Colab ile konuşmak
+      için yaptığı resmî programdır. QColab bunun kendine ait bir kopyasını QGIS profil klasörüne koyar
+      (<code>…\profiles\default\colab-cli</code>). Yaklaşık bir dakika sürer ve bilgisayarındaki başka hiçbir şey değişmez.</p>
+      <h3 class="en">b) Sign in with Google</h3><h3 class="tr">b) Google ile giriş yap</h3>
+      <ol class="do en">
+        <li>Press <strong>Sign in with Google</strong>. Your browser opens Google's page.</li>
+        <li>Choose your Google account. The page says <strong>Google Cloud SDK</strong> wants access. That is normal: it is the
+        name of Google's own sign-in program that the Colab CLI uses.</li>
+        <li>Allow. Google shows a <strong>code</strong>. Copy the whole code.</li>
+        <li>QGIS shows a small window <em>Google sign-in code</em>. Paste the code there and press OK.</li>
+        <li>The box now says <strong>Connected through the Colab CLI</strong>. If your account has Colab compute units, their number is shown too.</li>
+      </ol>
+      <ol class="do tr">
+        <li><strong>Google ile giriş yap</strong>'a bas. Tarayıcında Google'ın sayfası açılır.</li>
+        <li>Google hesabını seç. Sayfa <strong>Google Cloud SDK</strong> erişim istiyor der. Bu normal: Colab CLI'nin
+        kullandığı, Google'ın kendi giriş programının adıdır.</li>
+        <li>İzin ver. Google bir <strong>kod</strong> gösterir. Kodun tamamını kopyala.</li>
+        <li>QGIS'te <em>Google giriş kodu</em> diye küçük bir pencere açılır. Kodu oraya yapıştır ve Tamam'a bas.</li>
+        <li>Kutuda artık <strong>Colab CLI ile bağlı</strong> yazar. Hesabında Colab işlem birimi varsa sayısı da görünür.</li>
+      </ol>
+      <div class="note en">You do this once. The sign-in is kept by Windows (Credential Manager), not in a file. The
+      SiteScan 3D plugin uses the same connection. You can take the access back at any time on
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</div>
+      <div class="note tr">Bunu bir kez yaparsın. Giriş bir dosyada değil, Windows'ta (Kimlik Bilgileri Yöneticisi) saklanır.
+      SiteScan 3D eklentisi de aynı bağlantıyı kullanır. İzni istediğin zaman
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> adresinden geri alabilirsin.</div>
+    </div>
+    <figure class="panel"><img class="tr" src="img/panel_ready_tr.png" alt="QColab paneli, Google'a bağlı ve çalıştırmaya hazır"><img class="en" src="img/panel_ready_en.png" alt="QColab panel, connected to Google and ready to run">
+      <figcaption><span class="en">The panel after step 1: connected, a job picked, a layer ticked, the button is ready.</span><span class="tr">1. adımdan sonra panel: bağlı, iş seçilmiş, katman işaretli, düğme hazır.</span></figcaption></figure>
+  </div>
+</div></section>
+
+<section class="step" id="s2"><div class="wrap">
+  <div class="step-head"><span class="step-no">2</span><h2 class="en">Pick a job</h2><h2 class="tr">İş seç</h2></div>
+  <div class="prose">
+    <p class="en">Open the list in box 2. Under the list you see what the job does and, in bold, <strong>what you get back</strong>.
+    Some jobs have fields (for example the buffer distance). The defaults work; change them if you want.</p>
+    <p class="tr">2. kutudaki listeyi aç. Listenin altında işin ne yaptığını ve kalın harflerle <strong>sana ne geleceğini</strong>
+    görürsün. Bazı işlerin alanları vardır (örneğin tampon mesafesi). Varsayılanlar çalışır; istersen değiştir.</p>
+  </div>
+  <table>
+    <thead><tr><th class="en">Job</th><th class="tr">İş</th><th class="en">You send</th><th class="tr">Gönderdiğin</th><th class="en">You get</th><th class="tr">Sana gelen</th></tr></thead>
+    <tbody>
+      <tr><td class="en">Draw buffers around features</td><td class="tr">Nesnelerin çevresine tampon çiz</td>
+          <td class="en">one vector layer</td><td class="tr">bir vektör katman</td>
+          <td class="en">a polygon layer with the zones</td><td class="tr">bölgelerden oluşan bir alan katmanı</td></tr>
+      <tr><td class="en">Vegetation map (NDVI) from a satellite image</td><td class="tr">Uydu görüntüsünden bitki örtüsü haritası (NDVI)</td>
+          <td class="en">one multiband raster</td><td class="tr">bir çok bantlı raster</td>
+          <td class="en">a raster from −1 to 1 (high = green)</td><td class="tr">−1 ile 1 arası bir raster (yüksek = yeşil)</td></tr>
+      <tr><td class="en">Land-cover classes from a satellite image (k-means)</td><td class="tr">Uydu görüntüsünden arazi örtüsü sınıfları (k-means)</td>
+          <td class="en">one multiband raster</td><td class="tr">bir çok bantlı raster</td>
+          <td class="en">a raster with class numbers 1…k; you name the classes by looking</td><td class="tr">1…k sınıf numaralı bir raster; sınıflara bakıp sen ad verirsin</td></tr>
+      <tr><td class="en">Land-cover map from my own sample areas</td><td class="tr">Kendi örnek alanlarımdan arazi örtüsü haritası</td>
+          <td class="en">an image (raster) + your sample areas (polygons)</td><td class="tr">bir görüntü (raster) + örnek alanların (çokgen)</td>
+          <td class="en">a coloured map with your class names + an accuracy report</td><td class="tr">senin sınıf adlarınla renkli harita + doğruluk raporu</td></tr>
+      <tr><td class="en">Test: is my Colab working?</td><td class="tr">Test: Colab'ım çalışıyor mu?</td>
+          <td class="en">nothing</td><td class="tr">hiçbir şey</td>
+          <td class="en">a text report (no map layer)</td><td class="tr">bir yazı raporu (harita katmanı yok)</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section class="step" id="samples"><div class="wrap">
+  <div class="step-head"><span class="step-no">2+</span><h2 class="en">Teach Colab your own classes</h2><h2 class="tr">Colab'a kendi sınıflarını öğret</h2></div>
+  <div class="prose">
+    <p class="en">You show a few examples (“this is forest, this is built-up”), and Colab classifies the whole image the same way.</p>
+    <p class="tr">Birkaç örnek gösterirsin (“burası orman, burası yapılaşmış”), Colab da bütün görüntüyü aynı şekilde sınıflandırır.</p>
+    <ol class="do en">
+      <li>Add your satellite image to QGIS and pick the job <em>Land-cover map from my own sample areas</em>.</li>
+      <li>In box 3 press <strong>+ Make an empty sample layer for me</strong> and choose where to save it.</li>
+      <li>Draw an area around a place you are sure of, right-click to finish, and type its class name.</li>
+      <li>Draw at least 5 areas per class, spread over the image. Two is the minimum.</li>
+      <li>Save the edits, tick the image and the sample layer, and press Run.</li>
+    </ol>
+    <ol class="do tr">
+      <li>Uydu görüntünü QGIS'e ekle ve <em>Kendi örnek alanlarımdan arazi örtüsü haritası</em> işini seç.</li>
+      <li>3. kutuda <strong>+ Bana boş bir örnek katmanı oluştur</strong>'a bas ve nereye kaydedileceğini seç.</li>
+      <li>Ne olduğundan emin olduğun bir yerin çevresini çiz, sağ tıkla bitir ve sınıf adını yaz.</li>
+      <li>Her sınıf için görüntüye yayılmış en az 5 alan çiz. En az 2 alan şarttır.</li>
+      <li>Düzenlemeleri kaydet, görüntüyü ve örnek katmanını işaretle, Çalıştır'a bas.</li>
+    </ol>
+    <div class="note en">The accuracy is measured on sample areas the model had not seen, so it is not flattered by neighbouring
+    pixels. It is only as good as your samples: it says how well the map matches <em>them</em>.</div>
+    <div class="note tr">Doğruluk, modelin hiç görmediği örnek alanlarda ölçülür; komşu pikseller yüzünden şişmez. Ama ancak
+    örneklerin kadar iyidir: haritanın <em>onlara</em> ne kadar uyduğunu söyler.</div>
+    <p class="en">Real test, 22 Dec 2026: 9 bands from Sentinel-2 (summer 2024, 30 m), 4 classes, 60 sample squares taken from
+    ESA WorldCover 2021. 54 s on a Colab CPU machine, 65.1 % accuracy on held-out areas. The rest of the map agreed with
+    WorldCover on 60.3 % of the pixels. Built-up was found best (87 %), grass worst (50 %).</p>
+    <p class="tr">Gerçek test, 22 Aralık 2026: Sentinel-2'den 9 bant (yaz 2024, 30 m), 4 sınıf, ESA WorldCover 2021'den alınan
+    60 örnek kare. Colab CPU makinesinde 54 sn, görülmemiş alanlarda %65,1 doğruluk. Haritanın kalanı piksellerin
+    %60,3'ünde WorldCover ile aynıydı. En iyi yapılaşmış alan (%87), en kötü çayır (%50) bulundu.</p>
+  </div>
+</div></section>
+
+<section class="step" id="s3"><div class="wrap">
+  <div class="step-head"><span class="step-no">3</span><h2 class="en">Tick a layer</h2><h2 class="tr">Katman işaretle</h2></div>
+  <div class="prose">
+    <p class="en">Box 3 lists only the layers the job can use: vector layers for the buffer job, rasters for NDVI. If there is
+    exactly one, or one is selected in the Layers panel, it is ticked for you. If the list says there is no such layer, add
+    one to QGIS first (menu <em>Layer › Add Layer</em>). The test job needs no layer, so the box says to go on.</p>
+    <p class="tr">3. kutuda yalnızca işin kullanabileceği katmanlar listelenir: tampon işi için vektör, NDVI için raster.
+    Tek bir tane varsa ya da Katmanlar panelinde biri seçiliyse kendiliğinden işaretlenir. Liste böyle bir katman olmadığını
+    söylüyorsa önce QGIS'e bir tane ekle (<em>Katman › Katman Ekle</em> menüsü). Test işi katman istemez; kutu doğrudan devam et der.</p>
+    <p class="en">Your layers are sent in <strong>EPSG:5253 (TUREF / TM27)</strong>, so distances and areas on Colab are in metres.
+    You can turn this off under <em>Advanced settings</em>.</p>
+    <p class="tr">Katmanların <strong>EPSG:5253 (TUREF / TM27)</strong> olarak gönderilir; böylece Colab'daki mesafe ve alanlar
+    metre olur. Bunu <em>Gelişmiş ayarlar</em>'dan kapatabilirsin.</p>
+  </div>
+</div></section>
+
+<section class="step" id="s4"><div class="wrap">
+  <div class="step-head"><span class="step-no">4</span><h2 class="en">Run</h2><h2 class="tr">Çalıştır</h2></div>
+  <div class="cols">
+    <div class="prose">
+      <p class="en">Look at the line under the orange button. <strong>✓ Ready</strong> means you can press it. A yellow line
+      tells you exactly which step is still missing, and the button stays grey until it is done.</p>
+      <p class="tr">Turuncu düğmenin altındaki satıra bak. <strong>✓ Hazır</strong> yazıyorsa basabilirsin. Sarı bir satır
+      hangi adımın eksik olduğunu tam olarak söyler; o adım yapılana kadar düğme gri kalır.</p>
+      <p class="en">After you press, the <strong>Progress</strong> list shows what happens, with seconds:</p>
+      <p class="tr">Bastıktan sonra <strong>İlerleme</strong> listesi neler olduğunu saniyeleriyle gösterir:</p>
+      <ol class="do en">
+        <li>Google account is checked.</li><li>Colab opens a machine for you.</li><li>Your layers and the job are sent.</li>
+        <li>Python packages are prepared.</li><li>The job runs on Colab.</li><li>The result comes back and the machine is stopped.</li>
+      </ol>
+      <ol class="do tr">
+        <li>Google hesabı kontrol edilir.</li><li>Colab sana bir makine açar.</li><li>Katmanların ve iş gönderilir.</li>
+        <li>Python paketleri hazırlanır.</li><li>İş Colab'da çalışır.</li><li>Sonuç geri gelir ve makine kapatılır.</li>
+      </ol>
+      <p class="en">QGIS stays usable meanwhile. <em>Cancel</em> stops the run and the Colab machine.</p>
+      <p class="tr">Bu sırada QGIS'i kullanmaya devam edebilirsin. <em>İptal</em> çalışmayı ve Colab makinesini durdurur.</p>
+    </div>
+    <figure class="panel"><img src="img/panel_running_en.png" alt="QColab panel while a job runs on Colab">
+      <figcaption><span class="en">While the job runs: the progress list fills step by step.</span><span class="tr">İş çalışırken: ilerleme listesi adım adım dolar (ekran görüntüsü İngilizce arayüzden).</span></figcaption></figure>
+  </div>
+</div></section>
+
+<section class="step" id="s5"><div class="wrap">
+  <div class="step-head"><span class="step-no">5</span><h2 class="en">Read the result</h2><h2 class="tr">Sonucu oku</h2></div>
+  <div class="cols">
+    <div class="prose">
+      <p class="en">When Colab is done, the <strong>Result</strong> box tells you in plain words what came back:</p>
+      <p class="tr">Colab bitirince <strong>Sonuç</strong> kutusu neyin geldiğini açık açık söyler:</p>
+      <ul class="clean en">
+        <li><strong>A map layer</strong>: it is added at the top of the Layers panel, in a group named
+        <em>QColab · job name · time</em>. Press <strong>Zoom to result</strong> to fly to it.</li>
+        <li><strong>A text</strong> (like the test job): the text itself is shown in the box. There is no layer to look for.</li>
+        <li><strong>Open result folder</strong> shows every file that came back.</li>
+      </ul>
+      <ul class="clean tr">
+        <li><strong>Harita katmanı</strong>: Katmanlar panelinin en üstüne, <em>QColab · iş adı · saat</em> adlı bir gruba
+        eklenir. Ona gitmek için <strong>Sonuca yakınlaş</strong>'a bas.</li>
+        <li><strong>Yazı</strong> (test işi gibi): yazının kendisi kutuda gösterilir. Aranacak bir katman yoktur.</li>
+        <li><strong>Sonuç klasörünü aç</strong> geri gelen bütün dosyaları gösterir.</li>
+      </ul>
+      <h3 class="en">A real run (23 Dec 2026)</h3><h3 class="tr">Gerçek bir çalıştırma (23 Aralık 2026)</h3>
+      <p class="en">30 building footprints from a SiteScan 3D GeoPackage were sent with the buffer job (50 m) to a Colab CPU machine.</p>
+      <p class="tr">Bir SiteScan 3D GeoPackage'ından 30 bina tabanı, tampon işiyle (50 m) bir Colab CPU makinesine gönderildi.</p>
+      <div class="stat">
+        <div><b>33 s</b><small class="en">press to layer on the map</small><small class="tr">düğmeden haritadaki katmana</small></div>
+        <div><b>30 → 30</b><small class="en">buildings sent → zones back</small><small class="tr">giden bina → gelen bölge</small></div>
+        <div><b>39 s</b><small class="en">the test job, text result</small><small class="tr">test işi, yazı sonucu</small></div>
+      </div>
+      <figure><img src="img/map_result.png" alt="Buildings (orange) and the 50 m zones that came back from Colab (green)">
+        <figcaption><span class="en">Orange: the buildings that were sent. Green: the 50 m zones that came back from Colab.</span><span class="tr">Turuncu: gönderilen binalar. Yeşil: Colab'dan geri gelen 50 m'lik bölgeler.</span></figcaption></figure>
+    </div>
+    <div>
+      <figure class="panel"><img class="tr" src="img/panel_result_tr.png" alt="Sonuç kutusu: 33 saniyede bitti, haritaya katman eklendi"><img class="en" src="img/panel_result_en.png" alt="Result box: done in 33 s, a layer was added to the map">
+        <figcaption><span class="en">A map result: the layer name, where to find it, and a zoom button.</span><span class="tr">Harita sonucu: katmanın adı, nerede olduğu ve yakınlaştırma düğmesi.</span></figcaption></figure>
+      <figure class="panel" style="margin-top:18px"><img src="img/panel_test_tr.png" alt="Sonuç kutusunda test işinin yazı raporu">
+        <figcaption><span class="en">A text result: the report of the test job is shown right in the panel.</span><span class="tr">Yazı sonucu: test işinin raporu doğrudan panelde görünür.</span></figcaption></figure>
+    </div>
+  </div>
+</div></section>
+
+<section class="step" id="help"><div class="wrap">
+  <div class="step-head"><span class="step-no">!</span><h2 class="en">Something does not work</h2><h2 class="tr">Bir şey çalışmıyor</h2></div>
+
+  <details><summary><span class="en">I pressed Run but nothing appeared on the map</span><span class="tr">Çalıştır'a bastım ama haritada bir şey çıkmadı</span></summary>
+    <p class="en">Read the Result box. Some jobs (like the test job) give text, not a layer. Layers are added at the top of
+    the Layers panel in a group <em>QColab · …</em>; press <strong>Zoom to result</strong> if the map shows another place.</p>
+    <p class="tr">Sonuç kutusunu oku. Bazı işler (test işi gibi) katman değil yazı verir. Katmanlar, Katmanlar panelinin en
+    üstüne <em>QColab · …</em> grubuna eklenir; harita başka bir yeri gösteriyorsa <strong>Sonuca yakınlaş</strong>'a bas.</p></details>
+
+  <details><summary><span class="en">The orange button is grey</span><span class="tr">Turuncu düğme gri</span></summary>
+    <p class="en">The yellow line under it says which step is missing: connect Google (step 1) or tick a layer (step 3).</p>
+    <p class="tr">Altındaki sarı satır hangi adımın eksik olduğunu söyler: Google'a bağlan (1. adım) ya da katman işaretle (3. adım).</p></details>
+
+  <details><summary><span class="en">Google's page says "Google Cloud SDK". Is that right?</span><span class="tr">Google'ın sayfasında "Google Cloud SDK" yazıyor. Doğru mu?</span></summary>
+    <p class="en">Yes. The Colab CLI signs in with Google's own sign-in program of that name. The page asks for Colab, Google
+    Cloud, the Drive files the program opens, and your e-mail address. QColab itself never sees your password.</p>
+    <p class="tr">Evet. Colab CLI, Google'ın bu adı taşıyan kendi giriş programıyla giriş yapar. Sayfa Colab, Google Cloud,
+    programın açtığı Drive dosyaları ve e-posta adresin için izin ister. QColab şifreni hiçbir zaman görmez.</p></details>
+
+  <details><summary><span class="en">Google did not accept the code</span><span class="tr">Google kodu kabul etmedi</span></summary>
+    <p class="en">Copy the whole code (it is long) and paste it at once; codes are valid only for a short time. Press
+    <em>Sign in with Google</em> again for a new code.</p>
+    <p class="tr">Kodun tamamını kopyala (uzundur) ve hemen yapıştır; kodlar kısa bir süre geçerlidir. Yeni kod için
+    <em>Google ile giriş yap</em>'a tekrar bas.</p></details>
+
+  <details><summary><span class="en">"Google has no free machine for you right now"</span><span class="tr">"Google şu an sana boş makine vermiyor"</span></summary>
+    <p class="en">Google limits how much free Colab time (especially GPU time) an account gets per day. Try again later,
+    or choose <strong>CPU</strong> under <em>Advanced settings</em>: CPU machines are usually available.</p>
+    <p class="tr">Google bir hesabın günde ne kadar ücretsiz Colab süresi (özellikle GPU süresi) alacağını sınırlar. Sonra
+    tekrar dene ya da <em>Gelişmiş ayarlar</em>'dan <strong>CPU</strong> seç: CPU makineleri genelde boştur.</p></details>
+
+  <details><summary><span class="en">"It did not work" and an error in the details</span><span class="tr">"Olmadı" ve ayrıntılarda bir hata</span></summary>
+    <p class="en">The job stopped on Colab. Most often the layer does not fit: a raster job got an image with too few bands,
+    or the band numbers are wrong. The last lines of the details show the exact Python error.</p>
+    <p class="tr">İş Colab'da durdu. Çoğu zaman katman uymuyordur: raster işine bant sayısı yetmeyen bir görüntü gitmiştir
+    ya da bant numaraları yanlıştır. Ayrıntıların son satırları tam Python hatasını gösterir.</p></details>
+
+  <details><summary><span class="en">Does it cost money? Does the machine stay on?</span><span class="tr">Para tutar mı? Makine açık kalır mı?</span></summary>
+    <p class="en">QColab stops the Colab machine after every run, also after an error or Cancel. With a paid Colab plan,
+    machines use compute units while they are on. On 14 Dec 2026 a day of test runs on CPU machines took the test account
+    from 600.00 to 599.95 units. If QGIS itself closes during a run, the machine may stay on until Google stops it for being idle.</p>
+    <p class="tr">QColab her çalıştırmadan sonra, hata ya da İptal'den sonra da Colab makinesini kapatır. Ücretli Colab
+    planında makineler açıkken işlem birimi harcar. 14 Aralık 2026'da CPU makinelerinde bir günlük test çalıştırmaları
+    test hesabını 600,00'den 599,95 birime indirdi. Çalışma sırasında QGIS'in kendisi kapanırsa, makine Google onu boşta
+    diye kapatana kadar açık kalabilir.</p></details>
+
+  <details><summary><span class="en">Where do my layers go?</span><span class="tr">Katmanlarım nereye gidiyor?</span></summary>
+    <p class="en">Only the layers you tick go to a Colab machine in <em>your own</em> Google account. The machine is
+    deleted when it stops. Results are kept on your computer in the QGIS profile folder <code>qcolab\runs</code>
+    (<em>All results</em> at the bottom left opens it).</p>
+    <p class="tr">Yalnızca işaretlediğin katmanlar <em>kendi</em> Google hesabındaki bir Colab makinesine gider. Makine
+    kapanınca silinir. Sonuçlar bilgisayarında, QGIS profil klasöründe <code>qcolab\runs</code> içinde saklanır
+    (sol alttaki <em>Tüm sonuçlar</em> onu açar).</p></details>
+</div></section>
+
+<section class="step" id="own"><div class="wrap">
+  <div class="step-head"><span class="step-no">+</span><h2 class="en">Your own script (for those who write Python)</h2><h2 class="tr">Kendi scriptin (Python yazanlar için)</h2></div>
+  <div class="prose">
+    <p class="en">Under <em>Advanced settings › Use my own .py script</em>. A few header lines tell QColab what the script needs:</p>
+    <p class="tr"><em>Gelişmiş ayarlar › Kendi .py scriptimi kullan</em> altında. Birkaç başlık satırı QColab'a scriptin neye ihtiyacı olduğunu söyler:</p>
+<pre># @name     My analysis
+# @about    What it does, in one or two sentences.
+# @result   What comes back.
+# @inputs   vector          # none | vector | raster | any, add + for several layers; raster&amp;vector = one of each
+# @gpu      no              # yes = ask for a GPU machine first
+# @pip      geopandas       # extra packages to install on Colab
+# @param    distance 50 | Buffer distance (m)
+
+import geopandas as gpd
+gdf = gpd.read_file(INPUT)          # INPUT, INPUTS, INPUT_NAMES, PARAMS, CRS, OUTPUT_DIR
+gdf.buffer(PARAMS["distance"]).to_file(OUTPUT_DIR + "/out.gpkg")</pre>
+    <p class="en">Every file the script writes into <code>OUTPUT_DIR</code> comes back. Map files (.gpkg, .geojson, .shp, .tif)
+    open as layers; .txt files are shown in the Result box.</p>
+    <p class="tr">Scriptin <code>OUTPUT_DIR</code> içine yazdığı her dosya geri gelir. Harita dosyaları (.gpkg, .geojson,
+    .shp, .tif) katman olarak açılır; .txt dosyaları Sonuç kutusunda gösterilir.</p>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p class="en">QColab v0.7.2 · GPL-3.0 · Baran Adsuna, Dokuz Eylül University. Screenshots and numbers on this page come from real
+  runs on 22 and 23 Dec 2026 (QGIS 3.44.14, google-colab-cli 0.8.1, Colab CPU machine).</p>
+  <p class="tr">QColab v0.7.2 · GPL-3.0 · Baran Adsuna, Dokuz Eylül Üniversitesi. Bu sayfadaki ekran görüntüleri ve sayılar
+  22 ve 23 Aralık 2026'daki gerçek çalıştırmalardan gelir (QGIS 3.44.14, google-colab-cli 0.8.1, Colab CPU makinesi).</p>
+</div></footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function set(lang) {
+    root.setAttribute("data-lang", lang);
+    root.setAttribute("lang", lang);
+    document.querySelectorAll(".lang button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-set") === lang ? "true" : "false");
+    });
+  }
+  document.querySelectorAll(".lang button").forEach(function (b) {
+    b.addEventListener("click", function () { set(b.getAttribute("data-set")); });
+  });
+  var q = new URLSearchParams(location.search).get("lang");
+  set(q === "tr" ? "tr" : "en");
+})();
+</script>
+</body>
+</html>
