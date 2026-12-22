@@ -28,6 +28,7 @@ from .net import Cancelled, QColabError, http
 class GeminiBusyError(QColabError):
     """Gemini servers are temporarily overloaded (HTTP 429 / 503 / 5xx)."""
 
+
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEPRECATED_MODELS = {"gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"}
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"

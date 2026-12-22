@@ -431,6 +431,17 @@ got = []
 job.add_result_layers([os.path.join(tmp, "styled.gpkg")], "g", log=lambda *_: None, added_layers=got)
 check("result style keeps its look but not its Python actions", len(got) == 1 and got[0].opacity() == 0.5
       and not got[0].actions().actions(), f"actions {len(got[0].actions().actions())}" if got else "")
+def exe_refused(name):
+    path = os.path.join(tmp, name)
+    open(path, "w").close()
+    try:
+        return colab_cli.checked_exe(path) != path
+    except net.QColabError:
+        return True
+
+
+check("only colab(.exe) can be started as the CLI", exe_refused("colab.bat") and exe_refused("other.exe")
+      and not exe_refused("colab.exe"))
 here = os.getcwd()
 os.chdir(tmp)
 open("colab.exe" if os.name == "nt" else "colab", "w").close()

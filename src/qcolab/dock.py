@@ -10,8 +10,8 @@ import re
 import shutil
 import time
 
-from qgis.core import (Qgis, QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsProject,
-                       QgsSettings)
+from qgis.core import (Qgis, QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCsException,
+                       QgsProject, QgsSettings)
 from qgis.PyQt.QtCore import Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDockWidget, QFileDialog,
@@ -2228,7 +2228,7 @@ class QColabDock(QDockWidget):
             if info["texts"]:
                 lines.append(t("res_text"))
                 self.res_report.setPlainText("\n\n".join(f"── {name} ──\n{body.rstrip()}"
-                                                          for name, body in info["texts"]))
+                                                                                      for name, body in info["texts"]))
                 self.res_report.setVisible(True)
             if not info["names"] and not info["texts"]:
                 lines.append(t("res_none") if not info["files"] else t("res_text"))
@@ -2264,7 +2264,8 @@ class QColabDock(QDockWidget):
             ct = QgsCoordinateTransform(lyr.crs(), canvas.mapSettings().destinationCrs(), QgsProject.instance())
             try:
                 box = ct.transformBoundingBox(lyr.extent())
-            except Exception:  # noqa: BLE001
+            except QgsCsException as err:      # this layer cannot be shown in the map's CRS
+                self.log(f"Could not zoom to '{lyr.name()}': {err}")
                 continue
             if extent is None:
                 extent = box

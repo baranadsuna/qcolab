@@ -1,0 +1,4 @@
+[flake8]
+max-line-length = 200
+# QColab hands these names to a script when it runs on Colab (see core/job.py, remote_run_code)
+builtins = INPUT,INPUTS,INPUT_NAMES,PARAMS,OUTPUT_DIR,CRS

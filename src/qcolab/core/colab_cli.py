@@ -174,6 +174,16 @@ def _wait(proc, timeout, cancelled, on_line=None):
     return _ANSI.sub("", "".join(chunks))
 
 
+def checked_exe(path):
+    """The program QColab may start: an existing file with a full path that is named colab / colab.exe.
+    (A .bat or .cmd is refused: Windows would run it through the command shell.)"""
+    if not path or not os.path.isfile(path):
+        raise QColabError("The Colab CLI is not installed.")
+    if not os.path.isabs(path) or os.path.basename(path).lower() not in ("colab", "colab.exe"):
+        raise QColabError("This file is not the Colab CLI (colab.exe).")
+    return path
+
+
 class ColabCli:
     """Runs ``colab`` commands. Every method blocks: call it from a background task."""
 
@@ -182,9 +192,7 @@ class ColabCli:
         self.cancelled = cancelled
 
     def run(self, *args, timeout=600, check=True, on_line=None):
-        if not self.exe or not os.path.isfile(self.exe):
-            raise QColabError("The Colab CLI is not installed.")
-        proc = subprocess.Popen([self.exe, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        proc = subprocess.Popen([checked_exe(self.exe), *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, env=_env(), creationflags=CREATE_NO_WINDOW,
                                 text=True, encoding="utf-8", errors="replace", bufsize=1)
         out = _wait(proc, timeout, self.cancelled, on_line=on_line)
@@ -210,7 +218,7 @@ class ColabCli:
         """Run the CLI's copy-paste sign-in: open Google's page, ask the user for the code, pass it on.
 
         ``ask_code(url)`` must return the code the user pasted, or '' to stop."""
-        proc = subprocess.Popen([self.exe, "usage"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        proc = subprocess.Popen([checked_exe(self.exe), "usage"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, env=_env(), creationflags=CREATE_NO_WINDOW,
                                 text=True, encoding="utf-8", errors="replace", bufsize=1)
         lines = []

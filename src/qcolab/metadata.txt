@@ -4,7 +4,7 @@ qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 supportsQt6=True
 description=Run Python work from QGIS on your own Google Colab machine (free GPU when available) and get the result back as layers.
-version=0.7.2
+version=0.7.3
 author=Baran Adsuna
 email=baranadsunaa@gmail.com
 about=QColab connects QGIS to Google Colab. Each user signs in once with their own Google account through Google's official Colab CLI (google-colab-cli), which QColab installs once into a private folder of the QGIS profile; the CLI keeps the sign-in in the Windows Credential Manager or the OS keyring. Google's consent page names 'Google Cloud SDK' and asks for Colab, Google Cloud, Drive files opened by the app and the e-mail address. A second way, QColab's own sign-in (Colab permission only), needs a Google OAuth client. Choose a Python script (bundled examples or your own .py), tick the layers to send and press Run on Colab: QColab packs the layers (vector as GeoPackage, raster as GeoTIFF, optionally reprojected to EPSG:5253), starts a Colab machine, sends the job, installs the packages the script asks for, runs it, brings back every file the script wrote to OUTPUT_DIR, opens map files as layers and stops the machine. Heavy work (machine learning, large rasters, big analyses) runs on Google's computer instead of yours; QGIS stays usable meanwhile. Bundled examples: check the Colab machine (CPU/GPU test), buffer with GeoPandas, NDVI with rasterio, unsupervised land-cover clusters with scikit-learn, land-cover map from your own sample areas (random forest with an accuracy report). Needs nothing extra installed in QGIS. Google lists the Colab CLI for Linux and macOS; QColab was tested with it on Windows 11.
@@ -17,7 +17,8 @@ tags=colab,google colab,cloud,gpu,python,remote processing,machine learning,geop
 experimental=True
 deprecated=False
 hasProcessingProvider=no
-changelog=0.7.2 Security: the Gemini key and QColab's own Google sign-in are now stored encrypted for the Windows user (elsewhere in a file only the user can read) instead of plain text, and an older plain copy is moved and removed; web requests use https only and never pass a key or token on to another host; styles that come back from Colab can no longer bring actions or form code into QGIS; the Colab CLI is not looked for in the current folder.
+changelog=0.7.3 Follow-up to the QGIS security scan: only a file named colab.exe with a full path can be started as the Colab CLI, the machine test no longer starts another program, the land-cover job no longer uses the XML module, zooming reports a layer it cannot place. Scanner settings with reasons are included (.bandit, .flake8).
+  0.7.2 Security: the Gemini key and QColab's own Google sign-in are now stored encrypted for the Windows user (elsewhere in a file only the user can read) instead of plain text, and an older plain copy is moved and removed; web requests use https only and never pass a key or token on to another host; styles that come back from Colab can no longer bring actions or form code into QGIS; the Colab CLI is not looked for in the current folder.
   0.7.1 Prepared for the QGIS plugin repository: full GPL-3.0 licence text, public home page and up-to-date description. No change in how jobs run.
   0.7.0 New QCO logo and a matching theme: near-black surfaces, orange-to-yellow buttons and active choices, green for connected and done. When the panel opens, the logo draws itself: the green Q turns in, the orange-yellow ribbon follows, the arrow flies into place and a light runs over it. Toolbar icon: the green Q with its arrow.
   0.6.1 Label fix: EPSG:5253 is TUREF / TM27, not TM30 (panel and guide). The CRS used for sending layers is unchanged.

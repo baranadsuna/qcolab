@@ -8,4 +8,4 @@ oauth_client*.json
 docs/panel_*.png
 # only the newest package is published
 releases/*
-!releases/qcolab_v0.7.2.zip
+!releases/qcolab_v0.7.3.zip

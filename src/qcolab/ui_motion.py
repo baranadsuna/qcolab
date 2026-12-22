@@ -98,7 +98,7 @@ class LogoMark(QWidget):
     W, H = 544.0, 249.0
     MS = 1900
     # logo coordinates: centre of each ring, and the line where the C hands over to the last ring
-    Q, C, O = QPointF(110, 111), QPointF(272, 111), QPointF(434, 111)
+    RING_Q, RING_C, RING_O = QPointF(110, 111), QPointF(272, 111), QPointF(434, 111)
     HANDOVER = ((352, 0), (348, 32), (324, 92), (328, 125), (352, 176), (358, 249))
 
     def __init__(self, icons, width, parent=None):
@@ -189,11 +189,11 @@ class LogoMark(QWidget):
             p.end()
             return
         if ring_c > 0:
-            part("logo_co", self._wedge(self.C, 45, 285 * ring_c).intersected(self._left))
+            part("logo_co", self._wedge(self.RING_C, 45, 285 * ring_c).intersected(self._left))
         if ring_o > 0:
-            part("logo_co", self._wedge(self.O, 235, -360 * ring_o).intersected(self._right))
+            part("logo_co", self._wedge(self.RING_O, 235, -360 * ring_o).intersected(self._right))
         if ring_q > 0:
-            part("logo_q", self._wedge(self.Q, -75, -330 * ring_q))
+            part("logo_q", self._wedge(self.RING_Q, -75, -330 * ring_q))
         if arrow > 0:                          # flies along its own axis, from the lower right
             away = 1.0 - arrow
             part("logo_arrow", None, 95 * away, 120 * away, min(1.0, arrow * 1.6))

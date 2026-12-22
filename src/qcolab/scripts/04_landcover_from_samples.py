@@ -20,8 +20,8 @@
 # @param_tr  seed | Rastgelelik tohumu (aynı tohum = aynı sonuç)
 # @param_tr  confidence | Güven haritasını da getir (%)
 
+import html
 import os
-from xml.sax.saxutils import quoteattr
 
 import geopandas as gpd
 import numpy as np
@@ -180,7 +180,7 @@ for name in classes:
     if hit is None:
         hit, spare = SPARE[spare % len(SPARE)], spare + 1
     colours.append(hit)
-entries = "".join(f'<paletteEntry value="{i}" color="{c}" alpha="255" label={quoteattr(n)}/>'
+entries = "".join(f'<paletteEntry value="{i}" color="{c}" alpha="255" label="{html.escape(n)}"/>'
                   for i, (n, c) in enumerate(zip(classes, colours), 1))
 with open(os.path.join(OUTPUT_DIR, "landcover.qml"), "w", encoding="utf-8") as fh:
     fh.write('<!DOCTYPE qgis PUBLIC "http://mrcc.com/qgis.dtd" "SYSTEM"><qgis version="3.22"><pipe>'

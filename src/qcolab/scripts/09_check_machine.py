@@ -13,7 +13,6 @@
 
 import os
 import platform
-import subprocess
 import sys
 import time
 
@@ -33,9 +32,14 @@ with open("/proc/meminfo") as fh:
     total_kb = int(fh.readline().split()[1])
 say(f"Memory: {total_kb / 1024 / 1024:.1f} GB")
 
-gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
-                     capture_output=True, text=True) if os.path.exists("/usr/bin/nvidia-smi") else None
-say("GPU: " + (gpu.stdout.strip() if gpu and gpu.returncode == 0 else "none (CPU machine)"))
+try:
+    import torch
+except ImportError:
+    torch = None
+if torch is not None and torch.cuda.is_available():
+    say(f"GPU: {torch.cuda.get_device_name(0)}, {torch.cuda.get_device_properties(0).total_memory / 1024**3:.1f} GB")
+else:
+    say("GPU: none (CPU machine)" if torch is not None else "GPU: unknown (PyTorch is not installed)")
 
 n = int(PARAMS["matrix_size"])
 a = np.random.default_rng(0).random((n, n), dtype=np.float32)
@@ -43,18 +47,14 @@ t = time.perf_counter()
 (a @ a).sum()
 say(f"CPU: {n} x {n} matrix product in {time.perf_counter() - t:.2f} s")
 
-try:
-    import torch
-    if torch.cuda.is_available():
-        g = torch.from_numpy(a).cuda()
-        (g @ g).sum().item()                       # warm-up
-        torch.cuda.synchronize()
-        t = time.perf_counter()
-        (g @ g).sum().item()
-        torch.cuda.synchronize()
-        say(f"GPU: the same product in {time.perf_counter() - t:.3f} s")
-except ImportError:
-    say("PyTorch is not installed, GPU test skipped.")
+if torch is not None and torch.cuda.is_available():
+    g = torch.from_numpy(a).cuda()
+    (g @ g).sum().item()                           # warm-up
+    torch.cuda.synchronize()
+    t = time.perf_counter()
+    (g @ g).sum().item()
+    torch.cuda.synchronize()
+    say(f"GPU: the same product in {time.perf_counter() - t:.3f} s")
 
 with open(os.path.join(OUTPUT_DIR, "machine_report.txt"), "w") as fh:
     fh.write("\n".join(lines) + "\n")

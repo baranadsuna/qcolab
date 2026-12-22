@@ -1,0 +1,9 @@
+# QColab's job is to start one other program: Google's Colab CLI, in core/colab_cli.py.
+# Reviewed by hand, therefore these two notices are not reported again:
+#   B404  import of subprocess
+#   B603  subprocess call without a shell
+# Every call there uses an argument list and no shell. The program is either QGIS's own Python (private
+# venv + pip with a pinned package name) or a file that checked_exe() accepts: full path, named colab(.exe).
+# All other Bandit checks stay on.
+[bandit]
+skips = B404,B603
