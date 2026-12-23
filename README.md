@@ -19,9 +19,7 @@ QGIS 3.22 or newer (Qt5 and Qt6). Download the newest zip from [`releases/`](rel
 Install Plugins → Install from ZIP*. Guide with pictures (EN/TR): <https://baranadsuna.github.io/qcolab/>
 
 You need a Google account. Colab's usage limits and terms apply to that account. The layers you tick are sent to your
-own Colab machine; if you use the optional Gemini key, your written request and the ticked layers' names, field names, geometry type, size
-and CRS (not their features) are sent to Google's Gemini API. The key is stored encrypted on your computer (Windows) or
-in a file only you can read (Linux, macOS).
+own Colab machine. QColab needs no API key: it never asks for one and stores none.
 
 ## Folder layout
 
@@ -31,10 +29,10 @@ in a file only you can read (Linux, macOS).
 | `src/qcolab/core/colab_cli.py` | Google's Colab CLI: private install, sign-in, machines, files, code (default way) |
 | `src/qcolab/core/google_auth.py` | QColab's own Google sign-in (OAuth 2.0, loopback + PKCE), second way |
 | `src/qcolab/core/colab_api.py` | Colab API for the second way: machines, files, code |
-| `src/qcolab/core/secret_store.py` | Protected storage of the user's own Gemini key and Google sign-in |
+| `src/qcolab/core/secret_store.py` | Protected storage of the user's own Google sign-in (second way) |
 | `src/qcolab/core/job.py` | Packing layers into a job, the code that runs on Colab, opening results (+ `.qml` style, disk cleanup) |
-| `src/qcolab/core/prompt_builder.py` | Plain-language EN/TR GIS command translator + optional Gemini API Python code generator |
-| `src/qcolab/core/tasks.py` | Background tasks (sign-in, sign-out, Gemini code generation, Colab run with live log streaming) |
+| `src/qcolab/core/prompt_builder.py` | Plain-language EN/TR GIS command translator (offline rules) |
+| `src/qcolab/core/tasks.py` | Background tasks (sign-in, sign-out, Colab run with live log streaming) |
 | `src/qcolab/dock.py` | The panel |
 | `src/qcolab/web/how_it_works/` | The offline 'How it works' guide (EN/TR) opened from the panel; screenshots made by `tools/panel_run_shot.py` from a real run |
 | `src/qcolab/scripts/` | Example scripts (`# @name`, `# @param` ... header lines) |
@@ -55,6 +53,8 @@ in a file only you can read (Linux, macOS).
 # @param  distance 50 | Buffer distance (m)
 
 import geopandas as gpd
+from qcolab_job import INPUT, OUTPUT_DIR, PARAMS    # optional: QColab gives these names anyway
+
 gdf = gpd.read_file(INPUT)                       # INPUT, INPUTS, INPUT_NAMES, PARAMS, CRS, OUTPUT_DIR
 gdf.buffer(PARAMS["distance"]).to_file(OUTPUT_DIR + "/out.gpkg")
 ```

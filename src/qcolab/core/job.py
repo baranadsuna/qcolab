@@ -167,7 +167,7 @@ else:
 
 def remote_run_code(job_id):
     return f"""
-import json, os, shutil, time, traceback
+import json, os, shutil, sys, time, traceback, types
 _qc_dir = '/{REMOTE_ROOT}/{job_id}'
 with open(os.path.join(_qc_dir, 'job.json'), encoding='utf-8') as _fh:
     _qc_job = json.load(_fh)
@@ -177,6 +177,10 @@ _qc_inputs = [os.path.join(_qc_dir, f) for f in _qc_job['inputs']]
 _qc_ns = {{'__name__': '__main__', 'INPUTS': _qc_inputs, 'INPUT': _qc_inputs[0] if _qc_inputs else None,
           'INPUT_NAMES': _qc_job['input_names'], 'PARAMS': _qc_job['params'], 'OUTPUT_DIR': _qc_out,
           'CRS': _qc_job['crs']}}
+# the same names can be imported: from qcolab_job import INPUT, PARAMS, OUTPUT_DIR
+_qc_mod = types.ModuleType('qcolab_job')
+_qc_mod.__dict__.update({{k: v for k, v in _qc_ns.items() if k.isupper()}})
+sys.modules['qcolab_job'] = _qc_mod
 os.chdir(_qc_dir)
 with open(os.path.join(_qc_dir, _qc_job['script']), encoding='utf-8') as _fh:
     _qc_code = _fh.read()

@@ -21,6 +21,7 @@ import os
 import numpy as np
 import rasterio
 from sklearn.cluster import MiniBatchKMeans
+from qcolab_job import INPUT, OUTPUT_DIR, PARAMS  # given by QColab when the job runs
 
 k, n_sample, seed = int(PARAMS["clusters"]), int(PARAMS["sample"]), int(PARAMS["seed"])
 if not (2 <= k <= 65535):

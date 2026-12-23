@@ -1,0 +1,38 @@
+[
+ {
+  "script": "09_check_machine.py",
+  "ok": true,
+  "machine": "CPU",
+  "total_s": 34.6,
+  "steps_s": {
+   "account": 3.5,
+   "machine": 7.0,
+   "send": 3.4,
+   "install": 5.0,
+   "run": 8.7,
+   "results": 3.1
+  },
+  "files": [
+   "machine_report.txt"
+  ],
+  "error": ""
+ },
+ {
+  "script": "01_buffer_geopandas.py",
+  "ok": true,
+  "machine": "CPU",
+  "total_s": 36.4,
+  "steps_s": {
+   "account": 3.8,
+   "machine": 6.3,
+   "send": 6.6,
+   "install": 5.3,
+   "run": 6.7,
+   "results": 3.5
+  },
+  "files": [
+   "buffer.gpkg"
+  ],
+  "error": ""
+ }
+]

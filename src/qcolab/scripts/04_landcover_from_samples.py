@@ -29,6 +29,7 @@ import rasterio
 from rasterio.features import rasterize
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import cohen_kappa_score, confusion_matrix
+from qcolab_job import INPUTS, OUTPUT_DIR, PARAMS  # given by QColab when the job runs
 
 field, seed = str(PARAMS["field"]).strip(), int(PARAMS["seed"])
 trees, max_pixels = int(PARAMS["trees"]), int(PARAMS["max_pixels"])

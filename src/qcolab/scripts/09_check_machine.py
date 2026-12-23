@@ -17,6 +17,7 @@ import sys
 import time
 
 import numpy as np
+from qcolab_job import OUTPUT_DIR, PARAMS  # given by QColab when the job runs
 
 lines = []
 

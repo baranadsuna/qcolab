@@ -12,7 +12,7 @@ import time
 from qgis.core import QgsTask
 from qgis.PyQt.QtCore import pyqtSignal
 
-from . import colab_cli, prompt_builder
+from . import colab_cli
 from .colab_api import ColabClient, NoMachine, ScriptError
 from .job import REMOTE_ROOT, remote_run_code, remote_setup_code
 from .net import Cancelled, QColabError
@@ -286,64 +286,6 @@ class SignOutTask(QgsTask):
         except Exception as err:  # noqa: BLE001
             self.error = str(err)
             return False
-
-
-class VerifyGeminiTask(QgsTask):
-    """Validate a Gemini API key and auto-select the newest working model in the background."""
-
-    def __init__(self, api_key, preferred=prompt_builder.DEFAULT_GEMINI_MODEL):
-        super().__init__("QColab: checking Gemini API key", QgsTask.Flag.Silent)
-        self.api_key = api_key
-        self.preferred = preferred
-        self.model = ""
-        self.available = []
-        self.error = ""
-
-    def run(self):
-        try:
-            self.model, self.available = prompt_builder.verify_gemini_key(self.api_key, preferred=self.preferred)
-            return True
-        except QColabError as err:
-            self.error = str(err)
-        except Exception as err:  # noqa: BLE001
-            self.error = f"{type(err).__name__}: {err}"
-        return False
-
-
-class PromptCodeTask(QgsTask):
-    """Generate a QColab Python script from a natural-language prompt via Gemini API."""
-
-    log = pyqtSignal(str)
-
-    def __init__(self, prompt, layer_schemas, api_key, model=prompt_builder.DEFAULT_GEMINI_MODEL):
-        super().__init__("QColab: generating Python script with Gemini", QgsTask.Flag.CanCancel)
-        self.prompt = prompt
-        self.layer_schemas = layer_schemas
-        self.api_key = api_key
-        self.model = model
-        self.used_model = model
-        self.script = None
-        self.transient_busy = False
-        self.error = ""
-
-    def run(self):
-        try:
-            self.script = prompt_builder.generate_with_gemini(
-                self.prompt, self.layer_schemas, self.api_key, model=self.model,
-                cancelled=self.isCanceled, log=self.log.emit,
-            )
-            self.used_model = getattr(self.script, "used_model", self.model)
-            return True
-        except Cancelled:
-            self.error = "Cancelled."
-        except prompt_builder.GeminiBusyError as err:
-            self.transient_busy = True
-            self.error = str(err)
-        except QColabError as err:
-            self.error = str(err)
-        except Exception as err:  # noqa: BLE001
-            self.error = f"{type(err).__name__}: {err}"
-        return False
 
 
 class CliRunTask(QgsTask):

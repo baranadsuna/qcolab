@@ -1,0 +1,43 @@
+{
+ "date": "2026-12-23 03:07",
+ "image_px": [
+  1429,
+  797
+ ],
+ "bands": 9,
+ "sample_areas": {
+  "forest": 15,
+  "grass": 15,
+  "crop": 15,
+  "built-up": 15
+ },
+ "total_s": 55.4,
+ "steps_s": {
+  "account": 3.6,
+  "machine": 6.2,
+  "send": 10.6,
+  "install": 7.2,
+  "run": 20.1,
+  "results": 3.2
+ },
+ "machine": "CPU",
+ "agreement_with_worldcover_outside_samples": 0.6031,
+ "report": [
+  "Overall accuracy: 65.1 %   (kappa 0.54)",
+  "Measured on sample areas the model had not seen.",
+  "60 areas, 1,500 pixels, 9 band(s), 200 trees",
+  "",
+  "Class: found = share of the real class that was found;",
+  "       right = share of the mapped class that is right",
+  "",
+  "1. built-up: found 87 %, right 78 %, map 2,065.9 ha (9.3 %)",
+  "2. crop: found 54 %, right 54 %, map 8,773.5 ha (39.5 %)",
+  "   often confused with: forest",
+  "3. forest: found 70 %, right 67 %, map 7,254.3 ha (32.7 %)",
+  "   often confused with: crop",
+  "4. grass: found 50 %, right 59 %, map 4,101.3 ha (18.5 %)",
+  "   often confused with: crop",
+  "",
+  "Areas are counted from map pixels and are not corrected for classification errors."
+ ]
+}

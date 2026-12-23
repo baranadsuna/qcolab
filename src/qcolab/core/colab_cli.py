@@ -14,21 +14,28 @@ Where the CLI comes from, in this order:
 
 Google lists Linux and macOS as supported; on Windows it is not officially supported. QColab was
 tested with google-colab-cli 0.8.1 on Windows 11.
+
+Starting programs (for reviewers): this module is the only place where the plugin starts another program,
+always through the class Program below. It uses Qt's QProcess with an argument list and no shell. (Bandit has
+no rule for QProcess, so these starts are not in its report; that is why they are written down here.) The
+program is either QGIS's own Python (private venv + pip with a pinned package) or a file that checked_exe()
+accepts: a full path to a file named colab / colab.exe.
 """
 
+import codecs
+import io
 import os
 import re
-import subprocess
 import sys
-import threading
 import time
+
+from qgis.PyQt.QtCore import QProcess, QProcessEnvironment
 
 from .net import Cancelled, QColabError
 
 CLI_PACKAGE = "google-colab-cli==0.8.1"
 _URL = re.compile(r"https://accounts\.google\.com/\S+")
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
-CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 
 def private_dir(profile):
@@ -64,9 +71,10 @@ def qgis_python():
             path = os.path.join(base, name)
             if os.path.isfile(path):
                 return path
-        path = os.path.join(base, "bin", "python3")
-        if os.path.isfile(path):
-            return path
+        for name in (f"python{sys.version_info.major}.{sys.version_info.minor}", "python3"):   # QGIS's version first
+            path = os.path.join(base, "bin", name)
+            if os.path.isfile(path):
+                return path
     return sys.executable
 
 
@@ -117,7 +125,7 @@ def install_cli(profile, log=print, cancelled=lambda: False):
     result is checked: the CLI package must be in the venv's own folder."""
     target = private_dir(profile)
     py = qgis_python()
-    venv_py = os.path.join(target, "Scripts" if os.name == "nt" else "bin", "python")
+    venv_py = os.path.join(target, *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     log(f"Making a private Python environment for the Colab CLI with {py}")
     steps = [[py, "-m", "venv", target],
              [venv_py, "-m", "pip", "install", "--require-virtualenv", "--disable-pip-version-check", "-q",
@@ -125,53 +133,97 @@ def install_cli(profile, log=print, cancelled=lambda: False):
     for i, cmd in enumerate(steps):
         if i == 1:
             log(f"Installing {CLI_PACKAGE} from PyPI (about 1-3 minutes)...")
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=_env(clean_python=i == 1),
-                                creationflags=CREATE_NO_WINDOW, text=True, encoding="utf-8", errors="replace")
-        out = _wait(proc, 900, cancelled)
+        proc = Program(cmd[0], cmd[1:], _env(clean_python=i == 1))
+        out = proc.wait(900, cancelled)
         if proc.returncode != 0:
-            raise QColabError("Installing the Colab CLI failed:\n" + out[-1500:])
+            hint = "\nOn Debian or Ubuntu install the package python3-venv first." if "ensurepip" in out else ""
+            raise QColabError("Installing the Colab CLI failed:\n" + out[-1500:] + hint)
         if i == 0:
             _write_dll_pth(target, py)
     # colab_cli is a namespace package (no __file__): ask the install record where it lives
-    check = subprocess.run([venv_py, "-c", "import sqlite3, importlib.metadata as m; "
-                            "print(m.distribution('google-colab-cli').locate_file(''))"],
-                           capture_output=True, text=True, env=_env(), creationflags=CREATE_NO_WINDOW)
-    where = check.stdout.strip().splitlines()
+    check = Program(venv_py, ["-c", "import sqlite3, importlib.metadata as m; "
+                              "print(m.distribution('google-colab-cli').locate_file(''))"], _env())
+    said = check.wait(120, cancelled)
+    where = said.strip().splitlines()
     inside = (check.returncode == 0 and len(where) == 1
               and os.path.normcase(os.path.realpath(where[0])).startswith(os.path.normcase(os.path.realpath(target))))
     exe = private_exe(profile)
     if not inside or not os.path.isfile(exe):
         raise QColabError("The Colab CLI did not end up in its own folder:\n"
-                          + (check.stdout + check.stderr).strip()[-600:])
+                          + said.strip()[-600:])
     log("Colab CLI installed.")
     return exe
 
 
-def _wait(proc, timeout, cancelled, on_line=None):
-    """Wait for a process while watching Cancel; streams output line-by-line when ``on_line`` is set."""
-    chunks = []
+class Program:
+    """One running program: argument list, no shell, no console window, output and errors read as one text.
+    Make it, use it and wait for it in the same (background) thread; no Qt event loop is needed."""
 
-    def _pump():
-        for line in iter(proc.stdout.readline, ""):
-            chunks.append(line)
-            if on_line is not None:
-                clean_ln = _ANSI.sub("", line).rstrip("\r\n")
-                if clean_ln:
-                    on_line(clean_ln)
+    def __init__(self, program, args, env, keep_stdin=False):
+        self.lines = []
+        self._part = ""
+        self._decoder = io.IncrementalNewlineDecoder(codecs.getincrementaldecoder("utf-8")("replace"), translate=True)
+        qenv = QProcessEnvironment()
+        for key, value in env.items():
+            if key and not key.startswith("="):
+                qenv.insert(key, value)
+        self.proc = QProcess()
+        self.proc.setProcessEnvironment(qenv)
+        self.proc.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+        if not keep_stdin:
+            self.proc.setStandardInputFile(QProcess.nullDevice())
+        self.proc.start(program, [str(a) for a in args])
+        if not self.proc.waitForStarted(30000):
+            raise QColabError(f"{os.path.basename(program)} did not start: {self.proc.errorString()}")
 
-    reader = threading.Thread(target=_pump, daemon=True)
-    reader.start()
-    deadline = time.time() + timeout if timeout else None
-    while proc.poll() is None:
-        if cancelled():
-            proc.kill()
-            raise Cancelled("Cancelled.")
-        if deadline and time.time() > deadline:
-            proc.kill()
-            raise QColabError("The Colab CLI did not answer in time.")
-        time.sleep(0.2)
-    reader.join(10)
-    return _ANSI.sub("", "".join(chunks))
+    @property
+    def running(self):
+        return self.proc.state() != QProcess.ProcessState.NotRunning
+
+    @property
+    def returncode(self):
+        return self.proc.exitCode() if self.proc.exitStatus() == QProcess.ExitStatus.NormalExit else -1
+
+    def _take(self, final=False):
+        """The complete lines that arrived since the last call (with ``final`` also an unfinished one)."""
+        *new, self._part = (self._part + self._decoder.decode(bytes(self.proc.readAll()), final)).split("\n")
+        new = [ln + "\n" for ln in new]
+        if final and self._part:
+            new.append(self._part)
+            self._part = ""
+        self.lines += new
+        return new
+
+    def wait(self, timeout, cancelled=lambda: False, on_line=None, until=None):
+        """Wait for the end, or for a line that ``until`` accepts, while watching Cancel. Returns the output."""
+        deadline = time.monotonic() + timeout if timeout else None
+        while True:
+            running = self.running
+            new = self._take(final=not running)
+            for line in new:
+                clean = _ANSI.sub("", line).rstrip()
+                if on_line is not None and clean:
+                    on_line(clean)
+            if not running or (until is not None and any(until(ln) for ln in new)):
+                return _ANSI.sub("", "".join(self.lines))
+            if cancelled():
+                self.kill()
+                raise Cancelled("Cancelled.")
+            if deadline and time.monotonic() > deadline:
+                self.kill()
+                raise QColabError("The Colab CLI did not answer in time.")
+            if not self.proc.waitForReadyRead(200) and self.running:
+                self.proc.waitForFinished(50)
+
+    def write_line(self, text):
+        self.proc.write((text + "\n").encode("utf-8"))
+        self.proc.waitForBytesWritten(5000)
+        self.proc.closeWriteChannel()
+
+    def kill(self):
+        if self.running:
+            self.proc.kill()
+            self.proc.waitForFinished(5000)
 
 
 def checked_exe(path):
@@ -192,10 +244,8 @@ class ColabCli:
         self.cancelled = cancelled
 
     def run(self, *args, timeout=600, check=True, on_line=None):
-        proc = subprocess.Popen([checked_exe(self.exe), *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, env=_env(), creationflags=CREATE_NO_WINDOW,
-                                text=True, encoding="utf-8", errors="replace", bufsize=1)
-        out = _wait(proc, timeout, self.cancelled, on_line=on_line)
+        proc = Program(checked_exe(self.exe), args, _env())
+        out = proc.wait(timeout, self.cancelled, on_line=on_line)
         if check and proc.returncode != 0:
             if "authorization code" in out or "To authorize colab-cli" in out:
                 raise QColabError("Not signed in to the Colab CLI. Press 'Sign in with Google' first.")
@@ -218,39 +268,27 @@ class ColabCli:
         """Run the CLI's copy-paste sign-in: open Google's page, ask the user for the code, pass it on.
 
         ``ask_code(url)`` must return the code the user pasted, or '' to stop."""
-        proc = subprocess.Popen([checked_exe(self.exe), "usage"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, env=_env(), creationflags=CREATE_NO_WINDOW,
-                                text=True, encoding="utf-8", errors="replace", bufsize=1)
-        lines = []
-        url = ""
+        proc = Program(checked_exe(self.exe), ["usage"], _env(), keep_stdin=True)
         try:
-            deadline = time.time() + 120
-            while not url and time.time() < deadline:
-                line = proc.stdout.readline()
-                if not line:
-                    break
-                lines.append(line)
-                m = _URL.search(line)
-                if m:
-                    url = m.group(0)
-            if not url:
-                rest = proc.communicate(timeout=30)[0] or ""
+            out = proc.wait(150, self.cancelled, until=_URL.search)
+            found = _URL.search(out)
+            if not found:
                 if proc.returncode == 0:
                     return                               # already signed in
-                raise QColabError("The Colab CLI did not show a sign-in address:\n" + "".join(lines) + rest)
+                raise QColabError("The Colab CLI did not show a sign-in address:\n" + out[-1500:])
+            url = found.group(0)
             open_url(url)
             code = ask_code(url)
             if not code:
                 raise Cancelled("Sign-in cancelled.")
-            proc.stdin.write(code.strip() + "\n")
-            proc.stdin.flush()
-            out = proc.communicate(timeout=120)[0] or ""
+            shown = len(proc.lines)
+            proc.write_line(code.strip())
+            proc.wait(120, self.cancelled)
             if proc.returncode != 0:
                 raise QColabError("Google did not accept the code. Copy the whole code and try again.\n"
-                                  + _ANSI.sub("", out)[-600:])
+                                  + _ANSI.sub("", "".join(proc.lines[shown:]))[-600:])
         finally:
-            if proc.poll() is None:
-                proc.kill()
+            proc.kill()
 
     def sign_out(self):
         self.run("logout", timeout=60, check=False)

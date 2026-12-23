@@ -22,7 +22,7 @@ class Cancelled(QColabError):
     """The user pressed Cancel."""
 
 
-SECRET_HEADERS = ("Authorization", "X-goog-api-key", "X-colab-runtime-proxy-token")   # as urllib spells them
+SECRET_HEADERS = ("Authorization", "X-colab-runtime-proxy-token")   # as urllib spells them
 
 
 def _check_url(url):

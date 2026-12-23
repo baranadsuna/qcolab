@@ -20,6 +20,7 @@ import os
 
 import numpy as np
 import rasterio
+from qcolab_job import INPUT, OUTPUT_DIR, PARAMS  # given by QColab when the job runs
 
 red_b, nir_b = int(PARAMS["red_band"]), int(PARAMS["nir_band"])
 offset = float(PARAMS["offset"])

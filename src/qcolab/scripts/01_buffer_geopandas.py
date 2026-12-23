@@ -18,6 +18,7 @@
 import os
 
 import geopandas as gpd
+from qcolab_job import INPUT, INPUT_NAMES, OUTPUT_DIR, PARAMS  # given by QColab when the job runs
 
 gdf = gpd.read_file(INPUT)
 print(f"Read {len(gdf)} features from '{INPUT_NAMES[0]}' ({gdf.crs})")

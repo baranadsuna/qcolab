@@ -1,4 +1,4 @@
-"""Keeps the user's own secrets (Gemini key, Google refresh token) on their own computer.
+"""Keeps the user's own Google sign-in on their own computer.
 
 Windows: the value is encrypted with the Windows Data Protection API (DPAPI). Only the same Windows user on
 the same computer can read it again; a copied file is useless elsewhere.

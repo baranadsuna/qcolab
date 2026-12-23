@@ -12,28 +12,26 @@ import time
 
 from qgis.core import (Qgis, QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCsException,
                        QgsProject, QgsSettings)
-from qgis.PyQt.QtCore import Qt, QTimer, QUrl
+from qgis.PyQt.QtCore import QEvent, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDockWidget, QFileDialog,
                                  QFormLayout, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                  QListWidget, QListWidgetItem, QMenu, QMessageBox, QPlainTextEdit, QProgressBar,
                                  QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from .core import colab_cli, google_auth, job, prompt_builder, scripts, secret_store
+from .core import colab_cli, google_auth, job, prompt_builder, scripts
 from .core.net import QColabError
 from .ui_motion import GREEN, AccentBar, LogoMark, Motion
-from .core.tasks import (STEPS, CliInstallTask, CliRunTask, CliSignInTask, CliStatusTask, PromptCodeTask, RunTask,
-                         SignInTask, SignOutTask, VerifyGeminiTask)
+from .core.tasks import (STEPS, CliInstallTask, CliRunTask, CliSignInTask, CliStatusTask, RunTask,
+                         SignInTask, SignOutTask)
 
 SETTINGS = "qcolab/"
 DOCS_URL = "https://baranadsuna.github.io/qcolab/"
-AI_STUDIO_URL = "https://aistudio.google.com/apikey"
 HOWTO_PAGE = os.path.join(os.path.dirname(__file__), "web", "how_it_works", "index.html")
 TEXT_RESULT = (".txt", ".csv", ".json", ".md", ".log")
 PLUGIN_DIR = os.path.dirname(__file__)
 
 GPU_TYPES = ("T4", "L4", "A100")
-GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-2.5-pro")
 MACHINE_KEYS = ("auto", "gpu", "cpu")
 
 QUICK_EXAMPLES = (
@@ -69,10 +67,7 @@ TEXT = {
         "sum_colab_no": "Colab not connected",
         "sum_colab_wait": "Checking Colab...",
         "sum_colab_inst": "Installing Colab CLI...",
-        "sum_ai_ok": "AI ready ({model})",
-        "sum_ai_off": "Basic commands only",
-        "sum_ai_test": "Checking AI key...",
-        "sec_colab": "A · Google Colab (required)",
+        "sec_colab": "Google Colab",
         "how_colab_install": "1 click installs Colab CLI & opens Google login → pick account → paste code.",
         "how_colab_signin": "Click below → pick your Google account in the browser → paste the code here.",
         "how_colab_ok": "Connected{units}. Your jobs run on your own Google Colab machine.",
@@ -82,25 +77,13 @@ TEXT = {
         "signing_out": "Signing out...",
         "stopwait": "Cancel",
         "more": "Connection options",
-        "sec_ai": "B · Gemini AI Key (optional)",
-        "how_ai_off": "1) Click 'Get free key' → 'Create API key'   2) Paste below & click 'Connect AI'",
-        "how_ai_ok": "Connected ({model}). Write any request in plain English or Turkish.",
-        "how_ai_env": "Auto-detected from system key ({model}).",
-        "ai_key_ph": "Paste Gemini key here (AIza...)",
-        "ai_connect": "Connect AI",
-        "ai_checking": "Checking...",
-        "ai_clear": "Remove",
-        "ai_get_key": "Get free key ↗",
-        "ai_ok_msg": "Gemini AI connected ({model}).",
-        "ai_model": "AI model",
         "step1": "2 · WHAT SHOULD COLAB DO?",
         "mode_prompt": "Write a request",
         "mode_preset": "Ready-made jobs",
         "prompt_ph": "e.g. Draw a 10 m buffer around buildings and merge them",
-        "prompt_ai_on": "✦ AI ready ({model}): write anything → Gemini writes Python → Colab runs it",
-        "prompt_ai_off": "⚡ Built-in commands work now · Add free Gemini key in Step 1 for any custom request",
+        "prompt_help": "Understands: buffer, dissolve, centroid, area/length, clip, NDVI, k-means...",
         "prompt_matched": "✓ Ready as: {name}",
-        "prompt_need_ai": "✦ Custom request: connect a free Gemini key in Step 1 (takes 30 s) or try a built-in chip",
+        "prompt_no_match": "Not understood. Try an example button or 'Ready-made jobs'.",
         "ex_buf": "10 m buffer",
         "ex_cent": "Centroids",
         "ex_area": "Area && length",
@@ -152,14 +135,11 @@ TEXT = {
         "open_folder": "Open folder",
         "details_show": "Show details", "details_hide": "Hide details",
         "adv": "Advanced settings", "adv_open": "▾ Advanced settings", "adv_closed": "▸ Advanced settings",
-        "ai_missing_title": "Free-form requests need a free Gemini key",
-        "ai_missing_body": "Google Colab runs Python code; it is not an AI chatbot itself.\n\n"
-                           "Without a key, QColab runs built-in commands (buffer, dissolve, centroid, "
-                           "convex hull, simplify, area/length, clip, NDVI, k-means, machine test).\n\n"
-                           "For any custom request:\n"
-                           "1. In Step 1 (opened for you), click 'Get free key ↗'\n"
-                           "2. Click 'Create API key' and copy it\n"
-                           "3. Paste it into QColab and click 'Connect AI'.",
+        "no_match_title": "QColab did not understand this request",
+        "no_match_body": "QColab understands these requests: buffer, dissolve, centroid, convex hull, simplify, "
+                         "area/length, clip, NDVI, k-means and machine test.\n\n"
+                         "Try one of the example buttons, or pick a job under 'Ready-made jobs'. "
+                         "You can also open your own Python file in Advanced settings.",
         "machine": "Colab machine",
         "gpu_model": "GPU model",
         "resample": "Raster warp",
@@ -192,7 +172,6 @@ TEXT = {
         "load_client": "Load client file...",
         "ask_signin": "You are not signed in to Google yet. Sign in now?",
         "wait_run": "Wait until the current run finishes.",
-        "status_gen": "Gemini is writing the Python script...",
         "status_run": "Running on Google Colab... QGIS stays usable.",
         "units": " · {n} units",
         "acc_installing": "Installing Colab CLI (~1–2 min), then Google login will open automatically...",
@@ -213,10 +192,7 @@ TEXT = {
         "sum_colab_no": "Colab bağlı değil",
         "sum_colab_wait": "Colab kontrol ediliyor...",
         "sum_colab_inst": "Colab CLI kuruluyor...",
-        "sum_ai_ok": "AI hazır ({model})",
-        "sum_ai_off": "Sadece temel komutlar",
-        "sum_ai_test": "AI anahtarı test ediliyor...",
-        "sec_colab": "A · Google Colab (zorunlu)",
+        "sec_colab": "Google Colab",
         "how_colab_install": "Tek tıkla Colab CLI kurulur ve Google girişi açılır → hesabını seç → çıkan kodu yapıştır.",
         "how_colab_signin": "Aşağıya bas → tarayıcıda Google hesabını seç → çıkan kodu buraya yapıştır.",
         "how_colab_ok": "Bağlı{units}. İşler kendi Google Colab makinende çalışır.",
@@ -226,25 +202,13 @@ TEXT = {
         "signing_out": "Çıkılıyor...",
         "stopwait": "İptal",
         "more": "Bağlantı seçenekleri",
-        "sec_ai": "B · Gemini AI Anahtarı (isteğe bağlı)",
-        "how_ai_off": "1) 'Ücretsiz anahtar al' → 'Create API key'   2) Aşağıya yapıştır → 'AI bağla'",
-        "how_ai_ok": "Bağlı ({model}). İstediğin her şeyi Türkçe veya İngilizce yazabilirsin.",
-        "how_ai_env": "Sistem anahtarından otomatik bağlandı ({model}).",
-        "ai_key_ph": "Gemini anahtarını yapıştır (AIza...)",
-        "ai_connect": "AI bağla",
-        "ai_checking": "Test ediliyor...",
-        "ai_clear": "Kaldır",
-        "ai_get_key": "Ücretsiz anahtar al ↗",
-        "ai_ok_msg": "Gemini AI bağlandı ({model}).",
-        "ai_model": "AI modeli",
         "step1": "2 · COLAB NE YAPSIN?",
         "mode_prompt": "Ne istediğini yaz",
         "mode_preset": "Hazır işler",
         "prompt_ph": "Örn: Binalar katmanının etrafına 10 m tampon çiz ve birleştir",
-        "prompt_ai_on": "✦ AI hazır ({model}): istediğini yaz → Gemini Python yazar → Colab çalıştırır",
-        "prompt_ai_off": "⚡ Yerleşik komutlar hemen çalışır · Her türlü serbest istek için 1. adımdan ücretsiz Gemini anahtarı ekle",
+        "prompt_help": "Anladıkları: tampon, birleştir, merkez nokta, alan/uzunluk, kırp, NDVI, k-means...",
         "prompt_matched": "✓ Algılandı: {name}",
-        "prompt_need_ai": "✦ Serbest istek için 1. adımdan ücretsiz Gemini anahtarı bağla (~30 sn) veya hazır çipleri dene",
+        "prompt_no_match": "Anlaşılmadı. Örnek düğmelerden birini ya da 'Hazır işler'i dene.",
         "ex_buf": "10 m tampon",
         "ex_cent": "Merkez nokta",
         "ex_area": "Alan hesapla",
@@ -296,14 +260,11 @@ TEXT = {
         "open_folder": "Klasörü aç",
         "details_show": "Ayrıntıları göster", "details_hide": "Ayrıntıları gizle",
         "adv": "Gelişmiş ayarlar", "adv_open": "▾ Gelişmiş ayarlar", "adv_closed": "▸ Gelişmiş ayarlar",
-        "ai_missing_title": "Serbest istekler için ücretsiz Gemini anahtarı gerekiyor",
-        "ai_missing_body": "Google Colab tek başına yapay zekâ değil, Python kodu çalıştıran bulut bilgisayarıdır.\n\n"
-                           "Anahtar olmadan QColab yerleşik komutları çalıştırır (tampon, birleştir, merkez nokta, "
-                           "dış kabuk, basitleştir, alan/uzunluk, kırp, NDVI, k-means, makine testi).\n\n"
-                           "Her türlü özel istek için (30 saniye sürer):\n"
-                           "1. Senin için açtığım 1. adımda 'Ücretsiz anahtar al ↗' düğmesine bas\n"
-                           "2. 'Create API key' ile anahtarı kopyala\n"
-                           "3. QColab'a yapıştır ve 'AI bağla' düğmesine bas.",
+        "no_match_title": "QColab bu isteği anlamadı",
+        "no_match_body": "QColab'ın anladığı istekler: tampon, birleştir, merkez nokta, dış kabuk, basitleştir, "
+                         "alan/uzunluk, kırp, NDVI, k-means ve makine testi.\n\n"
+                         "Örnek düğmelerden birine bas ya da 'Hazır işler'den bir iş seç. "
+                         "Kendi Python dosyanı da Gelişmiş ayarlar'dan açabilirsin.",
         "machine": "Colab makinesi",
         "gpu_model": "GPU modeli",
         "resample": "Raster örnekleme",
@@ -336,7 +297,6 @@ TEXT = {
         "load_client": "İstemci dosyası yükle...",
         "ask_signin": "Henüz Google'a giriş yapmadın. Şimdi giriş yapılsın mı?",
         "wait_run": "Mevcut işlem bitene kadar bekle.",
-        "status_gen": "Gemini Python scriptini yazıyor...",
         "status_run": "Google Colab'da çalışıyor... QGIS kullanılmaya devam edebilir.",
         "units": " · {n} birim",
         "acc_installing": "Colab CLI kuruluyor (~1–2 dk), ardından Google girişi otomatik açılacak...",
@@ -440,6 +400,23 @@ QScrollBar::handle:vertical { background: #45413A; border-radius: 4px; min-heigh
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 """
 
+
+class PanelScroll(QScrollArea):
+    """Scrolls up and down only, so the panel may not become narrower than its content (fonts differ
+    between Windows, Linux and macOS)."""
+
+    def minimumSizeHint(self):  # noqa: N802 (Qt API)
+        size = super().minimumSizeHint()
+        if self.widget() is not None:
+            size.setWidth(min(460, self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width()))
+        return size
+
+    def eventFilter(self, obj, event):  # noqa: N802 (Qt API)
+        if obj is self.widget() and event.type() == QEvent.Type.LayoutRequest:
+            self.updateGeometry()
+        return super().eventFilter(obj, event)
+
+
 STATE_MARK = {"wait": ("○", "#6B665C"), "active": ("●", "#FF8A1E"), "done": ("✓", "#6CC077"),
               "failed": ("✕", "#E0775F"), "skipped": ("–", "#6B665C")}
 
@@ -468,12 +445,8 @@ class QColabDock(QDockWidget):
         self.signin_task = None
         self.signout_task = None
         self.cli_task = None
-        self.prompt_task = None
-        self.ai_check_task = None
         self._auto_signin_after_install = False
         self._setup_user_toggled = False
-        self._ai_from_env = False
-        self._ai_error = ""
         self.connection = self.settings.value(SETTINGS + "connection", "cli", type=str)
         self.cli_exe = colab_cli.find_cli(
             QgsApplication.qgisSettingsDirPath(),
@@ -494,9 +467,7 @@ class QColabDock(QDockWidget):
         self._intro_done = False
         self._was_ready = None
         self._ready_key = None
-        self._migrate_saved_model()
         self._build()
-        self._load_initial_ai_key()
         self._load_client()
         self._fill_scripts()
         self._apply_job_mode()
@@ -506,38 +477,6 @@ class QColabDock(QDockWidget):
         prj.layersAdded.connect(self.refresh_layers)
         prj.layersRemoved.connect(self.refresh_layers)
         self.check_cli()
-
-    def _migrate_saved_model(self):
-        saved = self.settings.value(SETTINGS + "gemini_model", prompt_builder.DEFAULT_GEMINI_MODEL, type=str)
-        if not saved or saved in prompt_builder.DEPRECATED_MODELS:
-            self.settings.setValue(SETTINGS + "gemini_model", prompt_builder.DEFAULT_GEMINI_MODEL)
-
-    def _ai_key_file(self):
-        return os.path.join(profile_dir(), "gemini_key.dat")
-
-    def _save_ai_key(self, key):
-        """Protected file instead of the plain-text QGIS settings; the old plain copy is removed."""
-        try:
-            secret_store.save(self._ai_key_file(), key)
-        except OSError as err:
-            self.log(f"The Gemini key is used now but could not be stored safely, so it was not saved: {err}")
-        self.settings.remove(SETTINGS + "gemini_api_key")
-        self.settings.sync()
-
-    def _load_initial_ai_key(self):
-        saved_key = secret_store.load(self._ai_key_file()).strip()
-        old_key = self.settings.value(SETTINGS + "gemini_api_key", "", type=str).strip()
-        if old_key:                            # versions before 0.7.2 kept it readable in the QGIS settings
-            saved_key = saved_key or old_key
-            self._save_ai_key(saved_key)
-        if not saved_key:
-            env_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
-            if env_key:
-                saved_key = env_key
-                self._ai_from_env = True
-        self.ai_key_edit.blockSignals(True)
-        self.ai_key_edit.setText(saved_key)
-        self.ai_key_edit.blockSignals(False)
 
     # ------------------------------------------------------------------ text
     def t(self, key, **kw):
@@ -561,11 +500,6 @@ class QColabDock(QDockWidget):
         self.act_client.setText(t("m_client"))
         self.act_client_def.setText(t("m_client_def"))
         self.lbl_sec_colab.setText(t("sec_colab"))
-        self.lbl_sec_ai.setText(t("sec_ai"))
-        self.ai_key_edit.setPlaceholderText(t("ai_key_ph"))
-        self.btn_ai_key.setText(t("ai_get_key"))
-        self.btn_ai_clear.setText(t("ai_clear"))
-        self.lbl_ai_model.setText(t("ai_model"))
         self.lbl_step1.setText(t("step1"))
         self.btn_mode_prompt.setText(t("mode_prompt"))
         self.btn_mode_preset.setText(t("mode_preset"))
@@ -606,7 +540,7 @@ class QColabDock(QDockWidget):
         self.btn_adv.setText(t("adv_open") if self.btn_adv.isChecked() else t("adv_closed"))
         self.btn_results.setText(t("results"))
         self.btn_howto.setText(t("howto"))
-        if self.task is None and self.prompt_task is None:
+        if self.task is None:
             self.lbl_status.setText("")
         self.refresh_account()
         self._refresh_clean_label()
@@ -676,7 +610,7 @@ class QColabDock(QDockWidget):
             for key, _ in STEPS:
                 self._paint_step(key)
             self.refresh_account()
-        elif self.task is not None or self.prompt_task is not None:
+        elif self.task is not None:
             self.accent.loop(True)
 
     # ------------------------------------------------------------------ UI helpers
@@ -713,7 +647,7 @@ class QColabDock(QDockWidget):
         main.setStyleSheet(QSS)
         outer = QVBoxLayout(main)
         outer.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea(main)
+        scroll = PanelScroll(main)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -824,38 +758,6 @@ class QColabDock(QDockWidget):
         bal.addWidget(self.lbl_acc)
         bal.addWidget(self.btn_account)
         sdl.addWidget(box_a)
-
-        # B. Gemini AI key box (right here in Step 1, never hidden!)
-        box_b = QFrame(self.setup_drawer)
-        box_b.setProperty("class", "qcSubBox")
-        bbl = QVBoxLayout(box_b)
-        bbl.setContentsMargins(9, 8, 9, 8)
-        bbl.setSpacing(5)
-        b_head = QHBoxLayout()
-        b_head.setSpacing(6)
-        self.lbl_sec_ai = QLabel(box_b)
-        self.lbl_sec_ai.setWordWrap(True)
-        self.lbl_sec_ai.setStyleSheet("color: #EADFCB; font-weight: 700; font-size: 10px;")
-        self.btn_ai_key = self._link(box_b, lambda: QDesktopServices.openUrl(QUrl(AI_STUDIO_URL)))
-        b_head.addWidget(self.lbl_sec_ai, 1)
-        b_head.addWidget(self.btn_ai_key)
-        bbl.addLayout(b_head)
-        self.lbl_ai_status = self._hint(box_b)
-        bbl.addWidget(self.lbl_ai_status)
-        ai_row = QHBoxLayout()
-        ai_row.setSpacing(5)
-        self.ai_key_edit = QLineEdit(box_b)
-        self.ai_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.ai_key_edit.returnPressed.connect(self.on_connect_ai)
-        self.btn_ai_connect = QPushButton(box_b)
-        self.btn_ai_connect.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_ai_connect.clicked.connect(self.on_connect_ai)
-        self.btn_ai_clear = self._link(box_b, self.on_clear_ai)
-        ai_row.addWidget(self.ai_key_edit, 1)
-        ai_row.addWidget(self.btn_ai_connect)
-        ai_row.addWidget(self.btn_ai_clear)
-        bbl.addLayout(ai_row)
-        sdl.addWidget(box_b)
 
         lay.addWidget(self.setup_drawer)
         root.addWidget(card)
@@ -1094,18 +996,8 @@ class QColabDock(QDockWidget):
         self.resample_combo.currentIndexChanged.connect(
             lambda *_: self.settings.setValue(SETTINGS + "resample_alg", self.resample_combo.currentData())
         )
-        self.lbl_ai_model = QLabel(card)
-        self.lbl_ai_model.setStyleSheet("color: #A79D8B; font-size: 10px;")
-        self.ai_model_combo = QComboBox(card)
-        self.ai_model_combo.setEditable(True)
-        for m in GEMINI_MODELS:
-            self.ai_model_combo.addItem(m, m)
-        saved_m = self.settings.value(SETTINGS + "gemini_model", prompt_builder.DEFAULT_GEMINI_MODEL, type=str)
-        self._select_ai_model(saved_m)
-        self.ai_model_combo.currentTextChanged.connect(self._on_ai_model_changed)
         opt_form.addRow(self.lbl_gpu_model, self.gpu_combo)
         opt_form.addRow(self.lbl_resample, self.resample_combo)
-        opt_form.addRow(self.lbl_ai_model, self.ai_model_combo)
         lay.addLayout(opt_form)
 
         self.only_selected = QCheckBox(card)
@@ -1157,96 +1049,17 @@ class QColabDock(QDockWidget):
         row.addWidget(self.btn_howto)
         root.addLayout(row)
 
-    # ------------------------------------------------------------------ AI key & model
-    def _select_ai_model(self, model_name):
-        model_name = (model_name or prompt_builder.DEFAULT_GEMINI_MODEL).strip()
-        self.ai_model_combo.blockSignals(True)
-        idx = self.ai_model_combo.findText(model_name)
-        if idx < 0:
-            self.ai_model_combo.insertItem(0, model_name, model_name)
-            idx = 0
-        self.ai_model_combo.setCurrentIndex(idx)
-        self.ai_model_combo.blockSignals(False)
-        self.settings.setValue(SETTINGS + "gemini_model", model_name)
-
-    def _on_ai_model_changed(self, text):
-        text = text.strip()
-        if text:
-            self.settings.setValue(SETTINGS + "gemini_model", text)
-            self.refresh_account()
-            self._update_prompt_feedback()
-
-    def _current_ai_model(self):
-        m = self.ai_model_combo.currentText().strip()
-        if not m or m in prompt_builder.DEPRECATED_MODELS:
-            return prompt_builder.DEFAULT_GEMINI_MODEL
-        return m
-
-    def _has_gemini_key(self):
-        return bool(self.ai_key_edit.text().strip())
-
-    def on_connect_ai(self):
-        key = self.ai_key_edit.text().strip()
-        if not key:
-            QDesktopServices.openUrl(QUrl(AI_STUDIO_URL))
-            return
-        if self.ai_check_task is not None:
-            return
-        self._ai_error = ""
-        self._ai_from_env = False
-        self._save_ai_key(key)
-        task = VerifyGeminiTask(key, preferred=self._current_ai_model())
-        self.ai_check_task = task
-
-        def _done():
-            if self.ai_check_task is task:
-                self.ai_check_task = None
-            if task.error:
-                self._ai_error = task.error
-                self.log(task.error)
-                self._bar_warning(task.error)
-            else:
-                self._ai_error = ""
-                if task.available:
-                    self.ai_model_combo.blockSignals(True)
-                    self.ai_model_combo.clear()
-                    for m in task.available[:8]:
-                        self.ai_model_combo.addItem(m, m)
-                    self.ai_model_combo.blockSignals(False)
-                self._select_ai_model(task.model or prompt_builder.DEFAULT_GEMINI_MODEL)
-                msg = self.t("ai_ok_msg", model=self._current_ai_model())
-                self.log(msg)
-                self._bar(msg, Qgis.MessageLevel.Success)
-            self.refresh_account()
-            self._update_prompt_feedback()
-
-        task.taskCompleted.connect(_done)
-        task.taskTerminated.connect(_done)
-        QgsApplication.taskManager().addTask(task)
-        self.refresh_account()
-
-    def on_clear_ai(self):
-        self.ai_key_edit.clear()
-        self.settings.remove(SETTINGS + "gemini_api_key")
-        secret_store.delete(self._ai_key_file())
-        self._ai_from_env = False
-        self._ai_error = ""
-        self.refresh_account()
-        self._update_prompt_feedback()
-
     # ------------------------------------------------------------------ mode & prompt
     def _on_setup_toggle(self, checked):
         self._setup_user_toggled = True
         self.setup_drawer.setVisible(checked)
         self.btn_setup_toggle.setText(self.t("setup_open") if checked else self.t("setup_closed"))
 
-    def open_setup(self, focus_ai=False):
+    def open_setup(self):
         self._setup_user_toggled = True
         self.btn_setup_toggle.setChecked(True)
         self.setup_drawer.setVisible(True)
         self.btn_setup_toggle.setText(self.t("setup_open"))
-        if focus_ai:
-            self.ai_key_edit.setFocus()
 
     def set_job_mode(self, mode):
         if mode not in ("prompt", "preset"):
@@ -1304,23 +1117,16 @@ class QColabDock(QDockWidget):
         if not hasattr(self, "lbl_prompt_info"):
             return
         text = self.prompt_edit.toPlainText().strip()
-        model = self._current_ai_model()
         if not text:
-            self.lbl_prompt_info.setText(
-                self.t("prompt_ai_on", model=model) if self._has_gemini_key() else self.t("prompt_ai_off")
-            )
+            self.lbl_prompt_info.setText(self.t("prompt_help"))
             self.lbl_prompt_info.setStyleSheet("color: #A79D8B; font-size: 10px;")
-            return
-        if self._has_gemini_key():
-            self.lbl_prompt_info.setText(self.t("prompt_ai_on", model=model))
-            self.lbl_prompt_info.setStyleSheet("color: #EADFCB; font-size: 10px;")
             return
         local = prompt_builder.translate_locally(text, self.chosen_layers())
         if local is not None:
             self.lbl_prompt_info.setText(self.t("prompt_matched", name=local.text("name", self.lang)))
             self.lbl_prompt_info.setStyleSheet("color: #EADFCB; font-size: 10px;")
         else:
-            self.lbl_prompt_info.setText(self.t("prompt_need_ai"))
+            self.lbl_prompt_info.setText(self.t("prompt_no_match"))
             self.lbl_prompt_info.setStyleSheet("color: #FFD24D; font-size: 10px;")
 
     def _sync_params_from_code(self):
@@ -1358,30 +1164,6 @@ class QColabDock(QDockWidget):
         self.act_client.setVisible(not cli)
         self.act_client_def.setVisible(not cli)
         self.btn_account.setEnabled(True)
-
-        # AI section status
-        model = self._current_ai_model()
-        ai_busy = self.ai_check_task is not None
-        has_key = self._has_gemini_key()
-        self.btn_ai_connect.setEnabled(not ai_busy)
-        self.btn_ai_connect.setText(self.t("ai_checking") if ai_busy else self.t("ai_connect"))
-        self.btn_ai_clear.setVisible(has_key and not ai_busy)
-        if ai_busy:
-            ai_sum = self.t("sum_ai_test")
-            self.lbl_ai_status.setText(self.t("sum_ai_test"))
-            self.lbl_ai_status.setStyleSheet("color: #FF8A1E; font-size: 10px;")
-        elif self._ai_error:
-            ai_sum = self.t("sum_ai_off")
-            self.lbl_ai_status.setText(self._ai_error.splitlines()[0])
-            self.lbl_ai_status.setStyleSheet("color: #E0775F; font-size: 10px;")
-        elif has_key:
-            ai_sum = self.t("sum_ai_ok", model=model)
-            self.lbl_ai_status.setText(self.t("how_ai_env" if self._ai_from_env else "how_ai_ok", model=model))
-            self.lbl_ai_status.setStyleSheet("color: #EADFCB; font-size: 10px;")
-        else:
-            ai_sum = self.t("sum_ai_off")
-            self.lbl_ai_status.setText(self.t("how_ai_off"))
-            self.lbl_ai_status.setStyleSheet("color: #A79D8B; font-size: 10px;")
 
         # Colab section status
         connected = False
@@ -1450,7 +1232,7 @@ class QColabDock(QDockWidget):
         self.lbl_acc_dot.setStyleSheet(f"color: {dot}; font-size: 12px;")
         if waiting:
             self.motion.pulse(self.lbl_acc_dot, True, style="font-size: 12px;")
-        self.lbl_summary.setText(f"{colab_sum}  ·  {ai_sum}")
+        self.lbl_summary.setText(colab_sum)
         self.lbl_acc.setText(body_txt)
         self.btn_account.setText(btn_txt)
         self.btn_account.setObjectName("" if connected else "qcAction")
@@ -1487,7 +1269,7 @@ class QColabDock(QDockWidget):
         self.sign_in()
 
     def _start_sign_out(self, mode):
-        if self.task is not None or self.prompt_task is not None:
+        if self.task is not None:
             QMessageBox.information(self, "QColab", self.t("wait_run"))
             return
         cli_obj = colab_cli.ColabCli(self.cli_exe) if mode == "cli" and self.cli_exe else None
@@ -1578,7 +1360,7 @@ class QColabDock(QDockWidget):
 
     # -- Colab CLI
     def set_connection(self, mode):
-        if self.task is not None or self.prompt_task is not None:
+        if self.task is not None:
             QMessageBox.information(self, "QColab", self.t("wait_run"))
             self.refresh_account()
             return
@@ -1916,7 +1698,7 @@ class QColabDock(QDockWidget):
         if not hasattr(self, "lbl_ready"):
             return
         key, kind = self.readiness()
-        busy = self.task is not None or self.prompt_task is not None
+        busy = self.task is not None
         self.btn_run.setEnabled(not key and not busy)
         self.lbl_ready.setVisible(not busy)
         self.lbl_ready.setText(self.t(key or "r_ok", kind=kind))
@@ -1995,7 +1777,7 @@ class QColabDock(QDockWidget):
         return "auto"
 
     def on_run(self):
-        if self.task is not None or self.prompt_task is not None:
+        if self.task is not None:
             return
         if not self._colab_connected():
             self.open_setup()
@@ -2024,63 +1806,9 @@ class QColabDock(QDockWidget):
             return
         self._auto_tick_mentioned_layer()
         layers = self.chosen_layers()
-        api_key = self.ai_key_edit.text().strip()
-        if api_key:
-            if not self._ai_from_env:          # a key from the environment stays there
-                self._save_ai_key(api_key)
-            schemas = prompt_builder.describe_layers(layers)
-            model = self._current_ai_model()
-            self.log_edit.clear()
-            self.result_card.setVisible(False)
-            self._last_result = None
-            self.log(f"Asking Gemini ({model}) to write Python code for: {prompt}")
-            task = PromptCodeTask(prompt, schemas, api_key, model=model)
-            task.log.connect(self.log)
-            self.prompt_task = task
-            self._set_running(True, status_key="status_gen")
-
-            def _done():
-                if self.prompt_task is task:
-                    self.prompt_task = None
-                if task.script is None:
-                    # Graceful fallback: if Gemini is temporarily overloaded (503/429) and the
-                    # request matches a built-in GIS command, run locally-built script on Colab!
-                    if task.transient_busy:
-                        fallback = prompt_builder.translate_locally(prompt, layers)
-                        if fallback is not None:
-                            self.log(f"{task.error}\nUsing QColab's built-in translator ('{fallback.name}') instead...")
-                            self.code_edit.blockSignals(True)
-                            self.code_edit.setPlainText(fallback.code)
-                            self.code_edit.blockSignals(False)
-                            params = {p.key: p.convert(p.default) for p in fallback.params}
-                            self._launch_colab_job(fallback, fallback.code, params, layers, keep_log=True)
-                            return
-                    self._set_running(False)
-                    err = task.error or "Gemini could not generate a script."
-                    self.log(err)
-                    why = "f_cancel" if "cancel" in err.lower() else "f_other"
-                    self._show_result("fail", {"why": why, "error": err})
-                    self._bar_warning(err)
-                    return
-                if task.used_model and task.used_model != model:
-                    self._select_ai_model(task.used_model)
-                    self.log(f"Switched automatically to available model: {task.used_model}")
-                    self.refresh_account()
-                self.code_edit.blockSignals(True)
-                self.code_edit.setPlainText(task.script.code)
-                self.code_edit.blockSignals(False)
-                self.log(f"Gemini generated '{task.script.name}'. Sending to Google Colab...")
-                self._launch_colab_job(task.script, task.script.code, {}, layers, keep_log=True)
-
-            task.taskCompleted.connect(_done)
-            task.taskTerminated.connect(_done)
-            QgsApplication.taskManager().addTask(task)
-            return
-
         local = prompt_builder.translate_locally(prompt, layers)
         if local is None:
-            self.open_setup(focus_ai=True)
-            QMessageBox.information(self, self.t("ai_missing_title"), self.t("ai_missing_body"))
+            QMessageBox.information(self, self.t("no_match_title"), self.t("no_match_body"))
             return
         self.code_edit.blockSignals(True)
         self.code_edit.setPlainText(local.code)
@@ -2152,8 +1880,6 @@ class QColabDock(QDockWidget):
         self.update_ready()
 
     def on_cancel(self):
-        if self.prompt_task is not None:
-            self.prompt_task.cancel()
         if self.task is not None:
             self.log("Cancelling... the Colab machine is stopped as soon as Colab answers.")
             self.task.cancel()
@@ -2299,7 +2025,7 @@ class QColabDock(QDockWidget):
                 sig.disconnect(self.refresh_layers)
             except (TypeError, RuntimeError):
                 pass
-        for t in (self.task, self.signin_task, self.signout_task, self.cli_task, self.prompt_task, self.ai_check_task):
+        for t in (self.task, self.signin_task, self.signout_task, self.cli_task):
             if t is not None:
                 for sig in ("stage", "log", "open_url", "need_code", "progressChanged", "taskCompleted",
                             "taskTerminated"):
@@ -2310,4 +2036,4 @@ class QColabDock(QDockWidget):
                 t.cancel()
                 if isinstance(t, CliSignInTask):
                     t.give_code("")
-        self.task = self.signin_task = self.signout_task = self.cli_task = self.prompt_task = self.ai_check_task = None
+        self.task = self.signin_task = self.signout_task = self.cli_task = None

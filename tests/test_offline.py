@@ -2,7 +2,7 @@
 
     python-qgis-ltr.bat tests/test_offline.py
 
-Checks: script headers, prompt translator (EN/TR) + layer name matching + Gemini output parser,
+Checks: script headers, prompt translator (EN/TR) + layer name matching,
 layer packing (vector + raster, EPSG:5253, resampling), Colab setup/run execution, result unpacking,
 Zip Slip protection, runs cleanup, streaming HTTP download, and the simplified panel UI (EN/TR).
 """
@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import zipfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -83,7 +84,7 @@ rl = QgsRasterLayer(tif, "image", "gdal")
 check("test raster valid", rl.isValid())
 QgsProject.instance().addMapLayer(rl)
 
-# 2b. natural-language prompt translator + layer matching + Gemini code validator
+# 2b. natural-language prompt translator + layer matching
 tr_prompt = "binalar katmanlarını görüyosun hepsinin etrafına 10m lik buffer çiz"
 s_tr = prompt_builder.translate_locally(tr_prompt, [vl])
 check("TR buffer prompt translates to 10m script", s_tr is not None and "10 m" in s_tr.name
@@ -98,94 +99,7 @@ check("EN NDVI prompt translates with offset", s_ndvi is not None and "- 1000" i
 s_km = prompt_builder.translate_locally("8 sınıflı k-means arazi örtüsü", [rl])
 check("TR k-means prompt translates", s_km is not None and "n_clusters=8" in s_km.code)
 s_free = prompt_builder.translate_locally("train a custom transformer on roof textures", [rl])
-check("unmatched complex prompt asks for Gemini AI", s_free is None)
-schemas = prompt_builder.describe_layers([vl, rl])
-check("describe_layers captures real schema", len(schemas) == 2 and schemas[0]["features"] == 3
-      and schemas[1]["bands"] == 4, schemas)
-fenced = "```python\n# @name Custom\n# @inputs vector\nprint('ok')\n```"
-validated = prompt_builder.validate_generated_script(prompt_builder.extract_python_code(fenced))
-check("Gemini fenced code extraction & AST check", validated.name == "Custom" and validated.input_kind == "vector")
-try:
-    prompt_builder.validate_generated_script("def broken(:\n")
-    check("invalid Python syntax rejected", False)
-except Exception as err:  # noqa: BLE001
-    check("invalid Python syntax rejected", "syntax error" in str(err).lower())
-
-# 2c. Gemini model ranking + HTTP 404 automatic recovery (loopback mock)
-ranked = prompt_builder.rank_gemini_models([
-    "models/gemini-2.5-flash",
-    "models/gemini-3.5-flash-lite",
-    "models/gemini-3.5-flash-image",
-    "models/text-embedding-004",
-    "models/gemini-2.5-pro",
-])
-check("rank_gemini_models picks gemini-3.5-flash-lite first", ranked[:2] == ["gemini-3.5-flash-lite", "gemini-2.5-pro"],
-      ranked)
-
-class _GeminiHandler(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802
-        body = json.dumps({"models": [
-            {"name": "models/gemini-3.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
-            {"name": "models/gemini-2.5-pro", "supportedGenerationMethods": ["generateContent"]},
-        ]}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def do_POST(self):  # noqa: N802
-        length = int(self.headers.get("Content-Length") or 0)
-        _ = self.rfile.read(length)
-        if "gemini-old-removed" in self.path:
-            err = json.dumps({"error": {"message": (
-                "This model models/gemini-old-removed is no longer available to new users. "
-                "Please update your code to use models/gemini-3.5-flash-lite for the latest features."
-            )}}).encode()
-            self.send_response(404)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(err)
-            return
-        if "gemini-overloaded" in self.path:
-            err = json.dumps({"error": {"message": (
-                "This model is currently experiencing high demand. Spikes in demand are usually temporary."
-            )}}).encode()
-            self.send_response(503)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(err)
-            return
-        ok_body = json.dumps({"candidates": [{"content": {"parts": [{
-            "text": "```python\n# @name Auto recovered\n# @inputs vector\nprint('recovered')\n```"
-        }]}}]}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.end_headers()
-        self.wfile.write(ok_body)
-
-    def log_message(self, *args):
-        pass
-
-gsrv = http.server.HTTPServer(("127.0.0.1", 0), _GeminiHandler)
-gth = threading.Thread(target=gsrv.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
-gth.start()
-gbase = f"http://127.0.0.1:{gsrv.server_address[1]}/v1beta/models"
-best_m, avail = prompt_builder.verify_gemini_key("test-key", api_base=gbase)
-check("verify_gemini_key discovers gemini-3.5-flash-lite", best_m == "gemini-3.5-flash-lite" and len(avail) == 2, best_m)
-recovered = prompt_builder.generate_with_gemini("buffer 10m", schemas, "test-key", model="gemini-old-removed",
-                                                api_base=gbase)
-check("generate_with_gemini auto-recovers from HTTP 404",
-      recovered.name == "Auto recovered" and getattr(recovered, "used_model", "") == "gemini-3.5-flash-lite",
-      getattr(recovered, "used_model", ""))
-recovered_503 = prompt_builder.generate_with_gemini("5m tampon", schemas, "test-key", model="gemini-overloaded",
-                                                    api_base=gbase)
-check("generate_with_gemini auto-recovers from HTTP 503",
-      recovered_503.name == "Auto recovered" and getattr(recovered_503, "used_model", "") == "gemini-3.5-flash-lite",
-      getattr(recovered_503, "used_model", ""))
-gsrv.shutdown()
-gth.join(2)
-gsrv.server_close()
-
+check("request outside the built-in rules is not guessed", s_free is None)
 # Verify user's exact Turkish 5m buffer prompt also matches local fallback
 s_5m = prompt_builder.translate_locally("binalar katmanını görüyosun etrafına 5m tampon çiz", [vl])
 check("local fallback handles exact 5m buffer prompt", s_5m is not None and "buffer(5.0" in s_5m.code,
@@ -338,8 +252,14 @@ dock.lang = "tr"
 dock.retranslate()
 check("Turkish panel", dock.script_combo.itemText(0).startswith("Nesnelerin")
       and dock.lbl_res_head.text().startswith("✓ 29 saniyede"), dock.lbl_res_head.text())
-check("default AI model is gemini-3.5-flash-lite", dock._current_ai_model() == "gemini-3.5-flash-lite",
-      dock._current_ai_model())
+from qgis.PyQt.QtWidgets import QLineEdit  # noqa: E402
+check("panel has no key or password field", not [w for w in dock.findChildren(QLineEdit)
+                                                 if w.echoMode() == QLineEdit.EchoMode.Password])
+dock.set_job_mode("prompt")
+dock.prompt_edit.setPlainText("make me a coffee")
+check("request that is not understood says so", dock.lbl_prompt_info.text() == dock.t("prompt_no_match"))
+dock.prompt_edit.setPlainText("")
+dock.set_job_mode("preset")
 check("setup drawer open while disconnected", not dock.setup_drawer.isHidden())
 dock.cli_exe = "C:/fake/colab.exe"
 dock.cli_state.update(checked=True, signed=True, balance="599.95")
@@ -366,20 +286,11 @@ with open(sfile, "w", encoding="utf-8") as fh:
 auth = google_auth.GoogleAuth(sfile, None)
 check("old plain sign-in file still works and gets protected", auth.signed_in()
       and (os.name != "nt" or FAKE.encode() not in open(sfile, "rb").read()) and auth.signed_in())
-real_dir, dock_module.profile_dir = dock_module.profile_dir, lambda: os.path.join(tmp, "prof")
-dock2 = dock_module.QColabDock(iface=None)
-before = dock2.settings.value("qcolab/gemini_api_key", None)
-dock2.settings.setValue("qcolab/gemini_api_key", FAKE)
-dock2._load_initial_ai_key()
-check("plain Gemini key moves out of the QGIS settings", dock2.ai_key_edit.text() == FAKE
-      and dock2.settings.value("qcolab/gemini_api_key", None) is None
-      and secret_store.load(dock2._ai_key_file()) == FAKE)
-dock2.on_clear_ai()
-check("clearing the key deletes it", not os.path.exists(dock2._ai_key_file()) and not dock2._has_gemini_key())
-if before is not None:
-    dock2.settings.setValue("qcolab/gemini_api_key", before)
-dock2.shutdown()
-dock_module.profile_dir = real_dir
+src_dir = os.path.dirname(dock_module.__file__)
+words = ("gem" + "ini", "api" + "_key", "api" + "key", "goog-api", "generative" + "language", "aistudio")
+left = [f for root_, _, fs in os.walk(src_dir) for f in fs if f.endswith((".py", ".html"))
+        for text_ in [open(os.path.join(root_, f), encoding="utf-8").read().lower()] if any(w in text_ for w in words)]
+check("no API key code is left in the plugin", not left, left)
 
 seen = {}
 
@@ -401,7 +312,7 @@ class Target(http.server.BaseHTTPRequestHandler):
 s1, s2 = (http.server.ThreadingHTTPServer(("127.0.0.1", 0), Target) for _ in range(2))
 for srv_ in (s1, s2):
     threading.Thread(target=srv_.serve_forever, daemon=True).start()
-secret_h = {"Authorization": "Bearer x", "x-goog-api-key": "x", "X-Colab-Runtime-Proxy-Token": "x"}
+secret_h = {"Authorization": "Bearer x", "X-Colab-Runtime-Proxy-Token": "x"}
 net.http(f"http://127.0.0.1:{s1.server_address[1]}/go?http://127.0.0.1:{s2.server_address[1]}/end", headers=secret_h)
 check("keys are not passed on to another host", "headers" in seen and not set(seen["headers"]) & {k.lower() for k in secret_h})
 
@@ -448,6 +359,76 @@ open("colab.exe" if os.name == "nt" else "colab", "w").close()
 check("colab in the current folder is not picked up", os.path.dirname(colab_cli._on_path()) not in (tmp, "", ".")
       or colab_cli._on_path() == "")
 os.chdir(here)
+
+# Starting programs: real child processes, from a background thread as in the plugin
+Real = colab_cli.Program
+FAKE = """
+import sys, time
+if 'signed' in sys.argv: print('balance: 5 compute units'); sys.exit(0)
+if 'slow' in sys.argv: print('begin', flush=True); time.sleep(60)
+if 'fail' in sys.argv: print('bad', file=sys.stderr); sys.exit(3)
+if 'args' in sys.argv: print(repr(sys.argv[2:])); print('stdin', repr(sys.stdin.read())); sys.exit(0)
+if 'big' in sys.argv: print(('x' * 99 + chr(10)) * 30000 + chr(305) + chr(351), end=''); sys.exit(0)
+print('To authorize colab-cli open'); print('https://accounts.google.com/o/oauth2/x?y=1', flush=True)
+print('Enter the authorization code: ', end='', flush=True)
+sys.exit(0 if input() == 'good' else 1)
+"""
+
+
+def in_thread(fn):
+    box = []
+
+    def go():
+        try:
+            box.append(fn())
+        except Exception as err:  # noqa: BLE001
+            box.append(err)
+    th = threading.Thread(target=go)
+    th.start()
+    th.join(60)
+    return box[0] if box else "timeout"
+
+
+def fake(*args, keep_stdin=False):
+    return Real(colab_cli.qgis_python(), ["-c", FAKE, *args], colab_cli._env(clean_python=False), keep_stdin)
+
+
+def finished(*args):
+    prog = fake(*args)
+    text = prog.wait(40)
+    return prog.returncode, text
+
+
+odd = ["args", "a b", 'q"uote', "C:\\x y\\", "& echo hi", "%PATH%", "ışğ", ""]
+out = in_thread(lambda: finished(*odd))
+check("arguments reach the program unchanged, no shell", out == (0, repr(odd[1:]) + "\nstdin ''\n"), repr(out)[:200])
+out = in_thread(lambda: finished("big"))
+check("long output arrives complete", out[0] == 0 and len(out[1]) == 3000002 and out[1].endswith("ış"), repr(out)[:80])
+check("exit code and error text are reported", in_thread(lambda: finished("fail")) == (3, "bad\n"))
+seen_lines = []
+t0 = time.time()
+out = in_thread(lambda: fake("slow").wait(40, cancelled=lambda: bool(seen_lines), on_line=seen_lines.append))
+check("lines arrive live and Cancel stops the program", isinstance(out, net.Cancelled) and seen_lines == ["begin"]
+      and time.time() - t0 < 20, repr(out))
+out = in_thread(lambda: fake("slow").wait(2))
+check("a program that hangs is stopped", isinstance(out, net.QColabError) and "in time" in str(out), repr(out))
+out = in_thread(lambda: Real(os.path.join(tmp, "missing", "colab.exe"), [], {}))
+check("a program that cannot start is reported", isinstance(out, net.QColabError), repr(out))
+
+extra = []
+colab_cli.Program = lambda exe, args, env, keep_stdin=False: fake(*extra, keep_stdin=keep_stdin)
+cli_ = colab_cli.ColabCli(os.path.join(tmp, "colab.exe"))
+opened = []
+check("sign-in passes the pasted code on", in_thread(lambda: cli_.sign_in(opened.append, lambda url: " good ")) is None
+      and opened == ["https://accounts.google.com/o/oauth2/x?y=1"], repr(opened))
+out = in_thread(lambda: cli_.sign_in(opened.append, lambda url: "wrong"))
+check("a wrong sign-in code is explained", isinstance(out, net.QColabError) and "did not accept" in str(out), repr(out))
+check("sign-in can be cancelled", isinstance(in_thread(lambda: cli_.sign_in(opened.append, lambda url: "")), net.Cancelled))
+extra.append("signed")
+opened.clear()
+check("already signed in: no page is opened", in_thread(lambda: cli_.sign_in(opened.append, lambda url: "x")) is None
+      and not opened)
+colab_cli.Program = Real
 
 shutil.rmtree(tmp, ignore_errors=True)
 failed = [n for n, ok in results if not ok]
