@@ -4,7 +4,7 @@ qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 supportsQt6=True
 description=Run Python work from QGIS on your own Google Colab machine (free GPU when available) and get the result back as layers.
-version=0.7.5
+version=0.7.6
 author=Baran Adsuna
 email=baranadsunaa@gmail.com
 about=QColab connects QGIS to Google Colab. Each user signs in once with their own Google account through Google's official Colab CLI (google-colab-cli), which QColab installs once into a private folder of the QGIS profile; the CLI keeps the sign-in in the Windows Credential Manager or the OS keyring. Google's consent page names 'Google Cloud SDK' and asks for Colab, Google Cloud, Drive files opened by the app and the e-mail address. A second way, QColab's own sign-in (Colab permission only), needs a Google OAuth client. Choose a Python script (bundled examples or your own .py), tick the layers to send and press Run on Colab: QColab packs the layers (vector as GeoPackage, raster as GeoTIFF, optionally reprojected to EPSG:5253), starts a Colab machine, sends the job, installs the packages the script asks for, runs it, brings back every file the script wrote to OUTPUT_DIR, opens map files as layers and stops the machine. Heavy work (machine learning, large rasters, big analyses) runs on Google's computer instead of yours; QGIS stays usable meanwhile. Bundled examples: check the Colab machine (CPU/GPU test), buffer with GeoPandas, NDVI with rasterio, unsupervised land-cover clusters with scikit-learn, land-cover map from your own sample areas (random forest with an accuracy report). Needs nothing extra installed in QGIS. Google lists the Colab CLI for Linux and macOS; QColab was tested with it on Windows 11.
@@ -14,10 +14,11 @@ homepage=https://baranadsuna.github.io/qcolab/
 category=Web
 icon=icons/icon.png
 tags=colab,google colab,cloud,gpu,python,remote processing,machine learning,geopandas,rasterio,scikit-learn
-experimental=True
+experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=0.7.5 The Colab CLI is now started with Qt's own QProcess (argument list, no shell) instead of Python's subprocess module. All features work as before.
+changelog=0.7.6 No longer marked as experimental. No change in how the plugin works.
+  0.7.5 The Colab CLI is now started with Qt's own QProcess (argument list, no shell) instead of Python's subprocess module. All features work as before.
   0.7.4 The optional AI code writer is removed: QColab no longer asks for, reads or stores any API key. Written requests use the built-in translator on your computer. Bundled scripts import the names QColab gives them (from qcolab_job import INPUT, PARAMS, OUTPUT_DIR); scripts without that line work as before. The scanner settings files are gone. The panel no longer cuts off its right side on systems with wider fonts (seen on Linux); on Linux the Colab CLI is installed with the Python version QGIS uses.
   0.7.3 Follow-up to the QGIS security scan: only a file named colab.exe with a full path can be started as the Colab CLI, the machine test no longer starts another program, the land-cover job no longer uses the XML module, zooming reports a layer it cannot place. Scanner settings with reasons are included (.bandit, .flake8).
   0.7.2 Security: QColab's own Google sign-in is now stored encrypted for the Windows user (elsewhere in a file only the user can read) instead of plain text, and an older plain copy is moved and removed; web requests use https only and never pass a key or token on to another host; styles that come back from Colab can no longer bring actions or form code into QGIS; the Colab CLI is not looked for in the current folder.
